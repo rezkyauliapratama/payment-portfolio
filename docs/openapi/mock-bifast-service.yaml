@@ -1,0 +1,244 @@
+openapi: 3.0.0
+info:
+  title: Mock BI-FAST Service
+  description: |
+    Simulator of the external BI-FAST interbank rail (Era 1).
+    Deliberately does NOT move internal balances. Randomized SuccessRate
+    and simulated latency are features for resilience testing (M2).
+    GAP-01 fixed in M0: idempotent replay on duplicate Idempotency-Key.
+  version: 1.0.0
+servers:
+  - url: http://localhost:8080/api/v1
+paths:
+  /bifast/account-inquiry:
+    post:
+      summary: Validate and retrieve account info
+      operationId: accountInquiry
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AccountInquiryRequest"
+      responses:
+        "200":
+          description: Account information (responseCode 00 success, 12 not found)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountInquiryResponse"
+  /bifast/transfer:
+    post:
+      summary: Initiate BI-FAST transfer (idempotent on Idempotency-Key)
+      operationId: bifastTransfer
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            maxLength: 100
+          description: Client-supplied idempotency key; replay returns stored response
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TransferRequest"
+      responses:
+        "200":
+          description: Transfer initiated (status PENDING; async completion 1-2s later)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TransferResponse"
+        "409":
+          description: Duplicate idempotency key still in-flight (responseCode 45)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TransferResponse"
+  /bifast/transactions/{transactionId}:
+    get:
+      summary: Get transaction status
+      operationId: transactionStatus
+      parameters:
+        - name: transactionId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Transaction status (PENDING/PROCESSING/COMPLETED/FAILED)
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /admin/transactions:
+    get:
+      summary: List transactions (admin)
+      operationId: listTransactions
+      security:
+        - adminToken: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 10
+      responses:
+        "200":
+          description: Paginated transaction list
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /admin/statistics:
+    get:
+      summary: Transaction statistics (admin)
+      operationId: getStatistics
+      security:
+        - adminToken: []
+      responses:
+        "200":
+          description: Success rate, counts, totals
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /admin/transactions/{transactionId}:
+    delete:
+      summary: Delete transaction (admin, testing)
+      operationId: deleteTransaction
+      security:
+        - adminToken: []
+      parameters:
+        - name: transactionId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Deleted
+  /admin/transactions:
+    delete:
+      summary: Reset all transactions (admin, testing)
+      operationId: resetAll
+      security:
+        - adminToken: []
+      responses:
+        "204":
+          description: Reset
+  /health:
+    get:
+      summary: Health probe
+      operationId: health
+      responses:
+        "200":
+          description: OK
+components:
+  securitySchemes:
+    adminToken:
+      type: apiKey
+      in: header
+      name: X-Admin-Token
+  schemas:
+    AccountInquiryRequest:
+      type: object
+      required: [bankCode, accountNumber]
+      properties:
+        bankCode:
+          type: string
+          example: "CENAIDJA"
+        accountNumber:
+          type: string
+          example: "1234567890"
+        referenceId:
+          type: string
+    AccountInquiryResponse:
+      type: object
+      properties:
+        responseCode:
+          type: string
+        responseMessage:
+          type: string
+        referenceId:
+          type: string
+        bankCode:
+          type: string
+        accountNumber:
+          type: string
+        accountName:
+          type: string
+        accountType:
+          type: string
+    TransferRequest:
+      type: object
+      required: [referenceId, idempotencyKey, sourceBankCode, sourceAccountNumber, destBankCode, destAccountNumber, amount]
+      properties:
+        referenceId:
+          type: string
+          maxLength: 50
+        idempotencyKey:
+          type: string
+          maxLength: 100
+        sourceBankCode:
+          type: string
+          maxLength: 8
+        sourceAccountNumber:
+          type: string
+        destBankCode:
+          type: string
+          maxLength: 8
+        destAccountNumber:
+          type: string
+        amount:
+          type: string
+          description: Money as string, max 2 dp (ADR-005); legacy numeric input coerced
+        currency:
+          type: string
+          maxLength: 3
+          default: IDR
+        description:
+          type: string
+          maxLength: 200
+    TransferResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        responseCode:
+          type: string
+        responseMessage:
+          type: string
+        transactionId:
+          type: string
+        referenceId:
+          type: string
+        amount:
+          type: string
+        currency:
+          type: string
+        fee:
+          type: string
+        sourceAccountName:
+          type: string
+        destAccountName:
+          type: string
+        status:
+          type: string
+          enum: [PENDING, PROCESSING, COMPLETED, FAILED]
+        transactionTime:
+          type: string
+        timestamp:
+          type: string

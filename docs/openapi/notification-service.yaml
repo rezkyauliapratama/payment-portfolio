@@ -1,0 +1,111 @@
+openapi: 3.0.0
+info:
+  title: Notification Service
+  description: |
+    Async, fire-and-forget delivery of EMAIL/SMS/PUSH notifications,
+    tagged by channel and originating app (Era 1).
+    GAP-02 fixed in M0: FRAUD_ALERT channel added (consumed by Fraud Detection from M3).
+  version: 1.0.0
+servers:
+  - url: http://localhost:8081/api/v1
+paths:
+  /notifications/:
+    post:
+      summary: Create and dispatch a notification
+      operationId: createNotification
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateNotificationRequest"
+      responses:
+        "201":
+          description: Notification accepted (status PENDING -> SENT|FAILED)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Notification"
+        "400":
+          description: Invalid request
+  /notifications/recipient/{recipientId}:
+    get:
+      summary: List notifications for a recipient
+      operationId: getNotifications
+      parameters:
+        - name: recipientId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Notifications
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Notification"
+  /health:
+    get:
+      summary: Health probe
+      operationId: health
+      responses:
+        "200":
+          description: OK
+components:
+  schemas:
+    CreateNotificationRequest:
+      type: object
+      required: [recipientId, type, channel, title, message]
+      properties:
+        recipientId:
+          type: string
+        type:
+          type: string
+          enum: [EMAIL, SMS, PUSH]
+        channel:
+          type: string
+          enum: [DEPOSIT, WITHDRAWAL, BI_FAST, RTOL, INTRABANK, SYSTEM, FRAUD_ALERT, UNKNOWN]
+        app:
+          type: string
+        title:
+          type: string
+        message:
+          type: string
+        data:
+          type: object
+          additionalProperties: true
+    Notification:
+      type: object
+      properties:
+        id:
+          type: string
+        notificationId:
+          type: string
+        recipientId:
+          type: string
+        type:
+          type: string
+          enum: [EMAIL, SMS, PUSH]
+        title:
+          type: string
+        message:
+          type: string
+        status:
+          type: string
+          enum: [PENDING, SENT, FAILED]
+        channel:
+          type: string
+        app:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        sentAt:
+          type: string
+          format: date-time

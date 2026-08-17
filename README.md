@@ -1,0 +1,110 @@
+# Payment Portfolio
+
+A portfolio-grade microservices payment system that demonstrates the full arc: build a reliable payment core first, then make it intelligent with AI-driven fraud detection.
+
+> "I built a system that is reliable, then I made it intelligent."
+
+**Version:** M0 (Foundation & Hardening) · **Status:** Active blueprint · **Owner:** Rezky Aulia Pratama
+
+---
+
+## Why this project exists
+
+This repository is a portfolio showcase (not a production system) that proves SRE and system-design capability:
+
+- **Era 1 — Reliable Core (no AI):** accounts, double-entry ledger, payment orchestration, external rail integration (BI-FAST mock), notifications, and full observability. Every SRE fundamental — idempotency, circuit breakers, SLOs, graceful degradation — is proven here.
+- **Era 2 — Intelligence Layer:** fraud detection added in three shippable increments: deterministic rules → ML anomaly scoring → LLM-generated explanations (AWS Bedrock). The LLM **explains; it never decides**. Approve/deny stays deterministic and auditable.
+
+This directly powers the 3-article series (SRE Foundation → Observability → AI Layer) and the 2026 portfolio goals.
+
+## Tech stack
+
+| Layer | Choice |
+|---|---|
+| Language | Go 1.24 + Fiber (HTTP) |
+| Data | PostgreSQL 16 (one DB per service), DECIMAL(20,2) for money |
+| Message | HTTP-first (sync REST + async fire-and-forget), no Kafka at M1 |
+| Observability | Prometheus + Grafana (M2), structured JSON logs with correlation ID |
+| AI | AWS Bedrock LLM explainer (M5), Isolation Forest ML scoring (M4) |
+| Deploy | Docker Compose (local/demo), single small VM for live demo, GitHub Actions CI |
+| Workflow engine | None — sequential Go orchestration with explicit compensation (ADR-001) |
+
+## Architecture overview
+
+```
+CLIENT / DEMO UI
+   │ POST /transfers (Idempotency-Key)
+   ▼
+PAYMENT GATEWAY ──► FRAUD DETECTION (M3+)  [Era 2]
+   │  ├─► ACCOUNT SERVICE (hold / debit / credit)
+   │  ├─► FEE SERVICE (stub at M1)
+   │  ├─► MOCK BI-FAST (external rail simulator)
+   │  └─► LEDGER SERVICE (double-entry, append-only)
+   └─► NOTIFICATION (async, fire-and-forget)
+```
+
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the full blueprint, [docs/adr](docs/adr/) for decisions, and [docs/c4-context.md](docs/c4-context.md) for the C4 context diagram.
+
+## Repository layout
+
+```
+├── ARCHITECTURE.md              # Condensed solution blueprint (two eras, milestones)
+├── docs/
+│   ├── adr/                     # Architecture Decision Records (ADR-001..007)
+│   └── c4-context.md            # C4 context diagram (ASCII)
+├── services/
+│   ├── mock-bifast-service/     # Existing: BI-FAST rail simulator (GAP-01 fixed in M0)
+│   └── notification-service/    # Existing: EMAIL/SMS/PUSH dispatcher (GAP-02 fixed in M0)
+├── libs/                        # Shared: logger, middleware, uuid (UUID v7)
+└── docker-compose.yml           # One-command boot: Postgres per service + services
+```
+
+## Roadmap (milestones)
+
+| Milestone | Deadline | Goal | Content |
+|---|---|---|---|
+| **M0 Foundation & Hardening** | 15 Aug 2026 | OKR 1.3 | Repo + docs, GAP-01/GAP-02 fixes, compose, CI, OpenAPI |
+| M1 Core Money Movement | 30 Sep 2026 | OKR 1.4 | Account, Ledger, Fee (stub), Payment Gateway — one transfer end-to-end |
+| M2 Observability & Resilience | Sep–Oct 2026 | OKR 1.4 + Article 2 | Correlation ID, metrics, dashboards, circuit breaker, SLOs, load test |
+| M3 Rule-Based Fraud Detection | Oct 2026 | OKR 1.6 p1 | Deterministic rules, REVIEW/APPROVE/DENY in transfer path |
+| M4 ML Risk Scoring | Oct 2026 | OKR 1.6 p2 | Isolation Forest anomaly score, rule-vs-ML divergence |
+| M5 LLM Explainability | Oct–Nov 2026 | OKR 1.6 close + Article 3 | Bedrock-generated explanations for REVIEW/DENY |
+| Post-M5 Showcase | 30 Nov 2026 | OKR 1.7 | Demo video, live deploy, README with GIFs |
+
+Decision gates: **30 Sep** (M0+M1 done + Article 1 published?) and **30 Nov** (showcase-ready?). Rule: never cut the demo video.
+
+## Quick start (M0)
+
+```bash
+docker compose up -d --build
+# verify health
+curl -s localhost:8080/health    # Mock BI-FAST
+curl -s localhost:8081/health    # Notification
+```
+
+The root compose starts two Postgres databases (one per service) plus both existing services. M1 services (Account, Ledger, Fee, Gateway) land in the next milestone.
+
+## Design principles (binding)
+
+- One database per service; no cross-service DB access.
+- Every write endpoint idempotent (key checked in code, not just a DB constraint — lesson of GAP-01).
+- All external calls wrapped: timeout + retry with exponential backoff + circuit breaker (from M2).
+- `/health` and `/ready` on every service; structured JSON logs with correlation ID.
+- Never float for money. Never trust client-supplied status.
+
+## Architecture Decision Records
+
+| ADR | Decision |
+|---|---|
+| [ADR-001](docs/adr/ADR-001-no-temporal-at-m1.md) | No Temporal/SAGA framework at M1 — plain Go orchestration with explicit compensation |
+| [ADR-002](docs/adr/ADR-002-http-first-kafka-later.md) | HTTP first, Kafka later (maybe never) |
+| [ADR-003](docs/adr/ADR-003-llm-explains-never-decides.md) | LLM explains, never decides — deterministic decision path |
+| [ADR-004](docs/adr/ADR-004-dual-fraud-signals.md) | Rule score and ML score are separate signals; divergence triggers REVIEW |
+| [ADR-005](docs/adr/ADR-005-amounts-are-strings.md) | Amounts are strings end-to-end |
+| [ADR-006](docs/adr/ADR-006-shared-secret-auth.md) | Service-to-service auth via shared secret, not mTLS |
+| [ADR-007](docs/adr/ADR-007-all-writes-idempotent.md) | Every mutating write is idempotent on an explicit key, uniformly |
+
+## Related
+
+- [SRE → AI Article Series](https://app.notion.com/p/...) — Article 1: SRE Foundation for Payment Services (31 Aug 2026)
+- Full blueprint on Notion (v2.0, 2 Jul 2026)

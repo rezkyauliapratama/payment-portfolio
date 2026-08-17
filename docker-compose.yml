@@ -1,0 +1,158 @@
+# Payment Portfolio — root compose (M0)
+# One-command boot: Postgres per service + existing services (Mock BI-FAST, Notification).
+# M1 services (Account, Ledger, Fee, Payment Gateway) land in the next milestone.
+#
+#   docker compose up -d --build
+#   curl -s localhost:8080/health    # Mock BI-FAST
+#   curl -s localhost:8081/health    # Notification
+
+name: payment-portfolio
+
+services:
+  # ============================================================
+  # PostgreSQL — Mock BI-FAST (service-owned DB)
+  # ============================================================
+  postgres-bifast:
+    image: postgres:16-alpine
+    container_name: payment-postgres-bifast
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: mockbifast
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
+    ports:
+      - "5432:5432"
+    volumes:
+      - pg_bifast_data:/var/lib/postgresql/data
+      - ./services/mock-bifast-service/migrations:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d mockbifast"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - payment-net
+
+  # ============================================================
+  # PostgreSQL — Notification (service-owned DB)
+  # ============================================================
+  postgres-notification:
+    image: postgres:16-alpine
+    container_name: payment-postgres-notification
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: notification
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
+    ports:
+      - "5433:5432"
+    volumes:
+      - pg_notification_data:/var/lib/postgresql/data
+      - ./services/notification-service/migrations:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d notification"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - payment-net
+
+  # ============================================================
+  # Mock BI-FAST Service (external rail simulator)
+  # ============================================================
+  mock-bifast:
+    build:
+      context: ./services/mock-bifast-service
+      dockerfile: Dockerfile
+    container_name: payment-mock-bifast
+    restart: unless-stopped
+    environment:
+      ENVIRONMENT: production
+      VERSION: 1.0.0
+      LOG_LEVEL: info
+      SERVER_PORT: 8080
+      SERVER_READ_TIMEOUT: 30s
+      SERVER_WRITE_TIMEOUT: 30s
+      DB_HOST: postgres-bifast
+      DB_PORT: 5432
+      DB_NAME: mockbifast
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+      DB_SSL_MODE: disable
+      DB_MAX_CONNS: 25
+      DB_MIN_CONNS: 5
+      DB_MAX_CONN_LIFETIME: 1h
+      DB_MAX_CONN_IDLE_TIME: 30m
+      RATE_LIMIT_ENABLED: "true"
+      RATE_LIMIT_RPM: 1000
+      ADMIN_TOKEN: ${ADMIN_TOKEN:-your-secure-admin-token-change-in-production}
+      NOTIFICATION_ENABLED: "true"
+      NOTIFICATION_SERVICE_URL: http://notification:8080
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres-bifast:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks:
+      - payment-net
+
+  # ============================================================
+  # Notification Service (EMAIL/SMS/PUSH dispatcher)
+  # ============================================================
+  notification:
+    build:
+      context: ./services/notification-service
+      dockerfile: Dockerfile
+    container_name: payment-notification
+    restart: unless-stopped
+    environment:
+      ENVIRONMENT: production
+      SERVER_PORT: "8080"
+      DATABASE_URL: postgres://postgres:postgres@postgres-notification:5432/notification?sslmode=disable
+      LOG_LEVEL: info
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      DEFAULT_FROM_EMAIL: noreply@payment-portfolio.local
+    ports:
+      - "8081:8080"
+    depends_on:
+      postgres-notification:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks:
+      - payment-net
+
+  # ============================================================
+  # Mailpit — SMTP catcher + web UI for testing email
+  # Web UI: http://localhost:8025 · SMTP: mailpit:1025
+  # ============================================================
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: payment-mailpit
+    restart: unless-stopped
+    ports:
+      - "8025:8025"
+      - "1025:1025"
+    networks:
+      - payment-net
+
+volumes:
+  pg_bifast_data:
+  pg_notification_data:
+
+networks:
+  payment-net:
+    driver: bridge
