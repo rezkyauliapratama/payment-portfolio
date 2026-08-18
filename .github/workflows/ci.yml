@@ -15,6 +15,10 @@ jobs:
         service:
           - mock-bifast-service
           - notification-service
+          - account-service
+          - ledger-service
+          - fee-service
+          - payment-gateway
     steps:
       - name: Checkout
         uses: actions/checkout@v4

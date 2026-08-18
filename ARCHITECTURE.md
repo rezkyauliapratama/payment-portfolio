@@ -17,10 +17,10 @@ Each milestone is independently demo-able — if later milestones slip, earlier 
 |---|---|---|---|
 | Mock BI-FAST | ✅ Built (M0, GAP-01 fixed) | E1 | External rail simulator; deliberately does not move internal balances |
 | Notification | ✅ Built (M0, GAP-02 fixed) | E1 | EMAIL/SMS/PUSH dispatch, channel-tagged |
-| Account | 🆕 M1 | E1 | Source of truth for balances and short-lived holds (TTL 300s) |
-| Ledger | 🆕 M1 | E1 | Append-only double-entry system of record |
-| Fee | 🆕 M1 (stub) | E1 | Fee calculation (flat 2500 IDR inter-bank at M1) |
-| Payment Gateway | 🆕 M1 | E1 | Orchestrates one transfer; owns compensation |
+| Account | ✅ M1 | E1 | Source of truth for balances and short-lived holds (TTL 300s) |
+| Ledger | ✅ M1 | E1 | Append-only double-entry system of record |
+| Fee | ✅ M1 (stub) | E1 | Fee calculation (flat 2500 IDR inter-bank at M1) |
+| Payment Gateway | ✅ M1 | E1 | Orchestrates one transfer; owns compensation |
 | Fraud Detection | 🆕 M3→M4→M5 | E2 | APPROVE/REVIEW/DENY + (M5) LLM explanation |
 
 ## 3. Transfer flow (target, end state)
@@ -70,8 +70,8 @@ At M1 the flow is steps 1, 3–8 (no fraud). Fraud is inserted at step 2 in M3 w
 
 | Milestone | Deadline | Key deliverables |
 |---|---|---|
-| M0 Foundation | 15 Aug 2026 | Repo/docs, GAP-01 + GAP-02 fixes, root compose, CI, OpenAPI |
-| M1 Core Money Movement | 30 Sep 2026 | Account, Ledger, Fee stub, Gateway; one transfer end-to-end + compensation |
+| M0 Foundation | 15 Aug 2026 | ✅ Done — repo/docs, GAP-01 + GAP-02 fixes, root compose, CI, OpenAPI |
+| M1 Core Money Movement | 30 Sep 2026 | ✅ Built — Account, Ledger, Fee stub, Gateway; transfer end-to-end + compensation |
 | M2 Observability | Sep–Oct 2026 | Correlation ID, Prometheus/Grafana, circuit breaker, SLOs, load test |
 | M3 Rules Fraud | Oct 2026 | Fraud service rules, REVIEW parking, review-decision endpoint |
 | M4 ML Scoring | Oct 2026 | Isolation Forest, dual signals, divergence → auto-REVIEW |

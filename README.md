@@ -73,16 +73,43 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the full blueprint, [docs/adr](docs/a
 
 Decision gates: **30 Sep** (M0+M1 done + Article 1 published?) and **30 Nov** (showcase-ready?). Rule: never cut the demo video.
 
-## Quick start (M0)
+## Quick start (M1)
 
 ```bash
 docker compose up -d --build
 # verify health
 curl -s localhost:8080/health    # Mock BI-FAST
 curl -s localhost:8081/health    # Notification
+curl -s localhost:8090/health    # Account
+curl -s localhost:8091/health    # Ledger
+curl -s localhost:8092/health    # Fee
+curl -s localhost:8093/health    # Payment Gateway
 ```
 
-The root compose starts two Postgres databases (one per service) plus both existing services. M1 services (Account, Ledger, Fee, Gateway) land in the next milestone.
+The root compose starts six Postgres databases (one per service) plus all six services (two from M0, four from M1).
+
+### One transfer end-to-end (M1 happy path)
+
+```bash
+# 1. Create a source account
+curl -s -X POST localhost:8090/api/v1/accounts \
+  -H 'Content-Type: application/json' \
+  -d '{"customerId":"CUST-1","accountNumber":"9876543210","accountType":"SAVINGS","currency":"IDR","initialBalance":"1000000.00"}'
+# -> ACC-... (use as sourceAccountId below)
+
+# 2. Initiate transfer (Idempotency-Key required)
+curl -s -X POST localhost:8093/api/v1/transfers \
+  -H 'Content-Type: application/json' -H 'Idempotency-Key: demo-1' \
+  -d '{"sourceAccountId":"<ACC-...>","sourceAccountNumber":"9876543210","destinationAccountNumber":"1234567890","destinationAccountName":"John Doe","destinationBankCode":"CENAIDJA","amount":"150000.00","currency":"IDR","description":"Invoice"}'
+# -> 202 { transferId: XFER-..., status: PROCESSING }
+
+# 3. Poll until COMPLETED (rail completes async in 1-2s)
+curl -s localhost:8093/api/v1/transfers/<XFER-...>
+
+# 4. Replay safety: same Idempotency-Key returns the same transfer, no double execution
+```
+
+Compensation paths: rail failure → hold released + FAILED; debit/journal failure → reversal + COMPENSATED. See services/payment-gateway/README.md.
 
 ## Design principles (binding)
 

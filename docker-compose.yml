@@ -149,9 +149,219 @@ services:
     networks:
       - payment-net
 
+  # ============================================================
+  # PostgreSQL — Account (service-owned DB)
+  # ============================================================
+  postgres-account:
+    image: postgres:16-alpine
+    container_name: payment-postgres-account
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: account
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
+    ports:
+      - "5434:5432"
+    volumes:
+      - pg_account_data:/var/lib/postgresql/data
+      - ./services/account-service/migrations:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d account"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - payment-net
+
+  # ============================================================
+  # PostgreSQL — Ledger (service-owned DB)
+  # ============================================================
+  postgres-ledger:
+    image: postgres:16-alpine
+    container_name: payment-postgres-ledger
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ledger
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
+    ports:
+      - "5435:5432"
+    volumes:
+      - pg_ledger_data:/var/lib/postgresql/data
+      - ./services/ledger-service/migrations:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d ledger"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - payment-net
+
+  # ============================================================
+  # PostgreSQL — Gateway (service-owned DB)
+  # ============================================================
+  postgres-gateway:
+    image: postgres:16-alpine
+    container_name: payment-postgres-gateway
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: gateway
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
+    ports:
+      - "5436:5432"
+    volumes:
+      - pg_gateway_data:/var/lib/postgresql/data
+      - ./services/payment-gateway/migrations:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d gateway"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - payment-net
+
+  # ============================================================
+  # Account Service (M1)
+  # ============================================================
+  account-service:
+    build:
+      context: ./services/account-service
+      dockerfile: Dockerfile
+    container_name: payment-account-service
+    restart: unless-stopped
+    environment:
+      ENVIRONMENT: production
+      VERSION: 1.0.0
+      LOG_LEVEL: info
+      SERVER_PORT: "8090"
+      DATABASE_URL: postgres://postgres:postgres@postgres-account:5432/account?sslmode=disable
+      HOLD_DEFAULT_TTL_SECONDS: "300"
+      HOLD_SWEEP_INTERVAL_SECONDS: 30s
+      OPTIMISTIC_LOCK_MAX_RETRIES: "3"
+    ports:
+      - "8090:8090"
+    depends_on:
+      postgres-account:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8090/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks:
+      - payment-net
+
+  # ============================================================
+  # Ledger Service (M1)
+  # ============================================================
+  ledger-service:
+    build:
+      context: ./services/ledger-service
+      dockerfile: Dockerfile
+    container_name: payment-ledger-service
+    restart: unless-stopped
+    environment:
+      ENVIRONMENT: production
+      VERSION: 1.0.0
+      LOG_LEVEL: info
+      SERVER_PORT: "8091"
+      DATABASE_URL: postgres://postgres:postgres@postgres-ledger:5432/ledger?sslmode=disable
+      ACCOUNT_SERVICE_URL: http://account-service:8090
+      RECONCILE_CRON: "*/15 * * * *"
+    ports:
+      - "8091:8091"
+    depends_on:
+      postgres-ledger:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8091/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks:
+      - payment-net
+
+  # ============================================================
+  # Fee Service (M1, stub)
+  # ============================================================
+  fee-service:
+    build:
+      context: ./services/fee-service
+      dockerfile: Dockerfile
+    container_name: payment-fee-service
+    restart: unless-stopped
+    environment:
+      ENVIRONMENT: production
+      VERSION: 1.0.0
+      LOG_LEVEL: info
+      SERVER_PORT: "8092"
+      FEE_INTER_BANK: "2500.00"
+      FEE_INTRA_BANK: "0.00"
+    ports:
+      - "8092:8092"
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8092/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks:
+      - payment-net
+
+  # ============================================================
+  # Payment Gateway (M1)
+  # ============================================================
+  payment-gateway:
+    build:
+      context: ./services/payment-gateway
+      dockerfile: Dockerfile
+    container_name: payment-gateway
+    restart: unless-stopped
+    environment:
+      ENVIRONMENT: production
+      VERSION: 1.0.0
+      LOG_LEVEL: info
+      SERVER_PORT: "8093"
+      DATABASE_URL: postgres://postgres:postgres@postgres-gateway:5432/gateway?sslmode=disable
+      ACCOUNT_SERVICE_URL: http://account-service:8090
+      LEDGER_SERVICE_URL: http://ledger-service:8091
+      FEE_SERVICE_URL: http://fee-service:8092
+      BIFAST_SERVICE_URL: http://mock-bifast:8080
+      NOTIFICATION_SERVICE_URL: http://notification:8080
+      RAIL_TIMEOUT_MS: 15s
+      RAIL_POLL_EVERY_MS: 500ms
+    ports:
+      - "8093:8093"
+    depends_on:
+      postgres-gateway:
+        condition: service_healthy
+      account-service:
+        condition: service_healthy
+      ledger-service:
+        condition: service_healthy
+      fee-service:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8093/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks:
+      - payment-net
+
 volumes:
   pg_bifast_data:
   pg_notification_data:
+  pg_account_data:
+  pg_ledger_data:
+  pg_gateway_data:
 
 networks:
   payment-net:
