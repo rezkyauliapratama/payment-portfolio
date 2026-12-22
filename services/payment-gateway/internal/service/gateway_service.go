@@ -33,26 +33,54 @@ type GatewayService interface {
 	GetTransfer(ctx context.Context, id string) (*dto.TransferResponse, error)
 }
 
+// Dependency interfaces (WP4): the concrete HTTP clients in internal/client
+// satisfy these signatures, which lets unit tests inject fakes without a
+// network. Behavior of the orchestration itself is unchanged.
+type accountAPI interface {
+	CreateHold(ctx context.Context, accountID, amount, referenceID string) (*client.HoldResult, error)
+	Debit(ctx context.Context, accountID, amount, holdID, txnID string) error
+	ReleaseHold(ctx context.Context, accountID, holdID string) error
+	Credit(ctx context.Context, accountID, amount, txnID string) error
+}
+
+type feeAPI interface {
+	Calculate(ctx context.Context, txnType, amount, currency, destBank string) (*client.FeeResult, error)
+}
+
+type ledgerAPI interface {
+	PostJournal(ctx context.Context, txnID, txnType, description string, entries []client.JournalEntryInput) (string, error)
+	Reversal(ctx context.Context, journalID, reversalTxnID string) error
+}
+
+type railAPI interface {
+	Transfer(ctx context.Context, req *client.RailTransferRequest) (*client.RailTransferResult, error)
+	Status(ctx context.Context, transactionID string) (*client.RailStatusResult, error)
+}
+
+type notifyAPI interface {
+	SendTransferNotification(ctx context.Context, recipientID, message string) error
+}
+
 type gatewayService struct {
-	repo       repository.TransferRepository
-	cfg        *config.Config
-	logger     *logger.Logger
-	account    *client.AccountClient
-	ledger     *client.LedgerClient
-	fee        *client.FeeClient
-	rail     *client.RailClient
-	notify     *client.NotificationClient
+	repo    repository.TransferRepository
+	cfg     *config.Config
+	logger  *logger.Logger
+	account accountAPI
+	ledger  ledgerAPI
+	fee     feeAPI
+	rail    railAPI
+	notify  notifyAPI
 }
 
 func NewGatewayService(
 	repo repository.TransferRepository,
 	cfg *config.Config,
 	log *logger.Logger,
-	account *client.AccountClient,
-	ledger *client.LedgerClient,
-	fee *client.FeeClient,
-	rail *client.RailClient,
-	notify *client.NotificationClient,
+	account accountAPI,
+	ledger ledgerAPI,
+	fee feeAPI,
+	rail railAPI,
+	notify notifyAPI,
 ) GatewayService {
 	return &gatewayService{
 		repo: repo, cfg: cfg, logger: log,
