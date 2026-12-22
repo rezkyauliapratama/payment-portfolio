@@ -19,7 +19,7 @@ type Config struct {
 	AccountServiceURL  string
 	LedgerServiceURL   string
 	FeeServiceURL      string
-	BiFastServiceURL   string
+	RailServiceURL   string
 	NotificationURL    string
 
 	IdempotencyTTL time.Duration
@@ -57,7 +57,7 @@ func Load() (*Config, error) {
 		AccountServiceURL: getEnv("ACCOUNT_SERVICE_URL", "http://localhost:8090"),
 		LedgerServiceURL:  getEnv("LEDGER_SERVICE_URL", "http://localhost:8091"),
 		FeeServiceURL:     getEnv("FEE_SERVICE_URL", "http://localhost:8092"),
-		BiFastServiceURL:  getEnv("BIFAST_SERVICE_URL", "http://localhost:8080"),
+		RailServiceURL:  getEnv("RAIL_SERVICE_URL", "http://localhost:8080"),
 		NotificationURL:   getEnv("NOTIFICATION_SERVICE_URL", "http://localhost:8081"),
 
 		IdempotencyTTL: getEnvAsDuration("IDEMPOTENCY_TTL_SECONDS", 24*time.Hour),

@@ -52,10 +52,10 @@ func main() {
 	account := client.NewAccountClient(cfg.AccountServiceURL, 5*time.Second)
 	ledger := client.NewLedgerClient(cfg.LedgerServiceURL, 5*time.Second)
 	fee := client.NewFeeClient(cfg.FeeServiceURL, 5*time.Second)
-	bifast := client.NewBiFastClient(cfg.BiFastServiceURL, 10*time.Second)
+	rail := client.NewRailClient(cfg.RailServiceURL, 10*time.Second)
 	notify := client.NewNotificationClient(cfg.NotificationURL, 5*time.Second)
 
-	svc := service.NewGatewayService(repo, cfg, log, account, ledger, fee, bifast, notify)
+	svc := service.NewGatewayService(repo, cfg, log, account, ledger, fee, rail, notify)
 	hdl := handler.NewGatewayHandler(svc, log)
 
 	app := fiber.New(fiber.Config{

@@ -13,7 +13,7 @@ CREATE TABLE transfers (
   description VARCHAR(200),
   status VARCHAR(20) NOT NULL DEFAULT 'PENDING',
   fraud_assessment_id VARCHAR(100),
-  bifast_transaction_id VARCHAR(100),
+  rail_transaction_id VARCHAR(100),
   hold_id VARCHAR(100),
   error_code VARCHAR(20),
   error_message TEXT,

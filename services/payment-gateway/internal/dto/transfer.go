@@ -29,7 +29,7 @@ type CreateTransferRequest struct {
 	Amount                   string `json:"amount" validate:"required"`
 	Currency                 string `json:"currency"`
 	Description              string `json:"description"`
-	// SourceAccountNumber / SourceBankCode feed the rail (Mock BI-FAST).
+	// SourceAccountNumber / SourceBankCode feed the rail (Mock Rail).
 	// Defaults: CENAIDJA + SourceAccountID when omitted (demo mode).
 	SourceAccountNumber string `json:"sourceAccountNumber"`
 	SourceBankCode      string `json:"sourceBankCode"`
@@ -47,7 +47,7 @@ type TransferResponse struct {
 	Currency            string `json:"currency"`
 	Description         string `json:"description,omitempty"`
 	FraudAssessmentID   string `json:"fraudAssessmentId,omitempty"`
-	BiFastTransactionID string `json:"bifastTransactionId,omitempty"`
+	RailTransactionID string `json:"railTransactionId,omitempty"`
 	ErrorCode           string `json:"errorCode,omitempty"`
 	ErrorMessage        string `json:"errorMessage,omitempty"`
 	CreatedAt           string `json:"createdAt"`
