@@ -51,7 +51,7 @@ func Load() (*Config, error) {
 		},
 
 		DB: DatabaseConfig{
-			URL: getEnv("DATABASE_URL", "postgres://postgres:postgres@localhost:5432/gateway?sslmode=disable"),
+			URL: getEnv("DATABASE_URL", ""),
 		},
 
 		AccountServiceURL: getEnv("ACCOUNT_SERVICE_URL", "http://localhost:8090"),
@@ -68,6 +68,9 @@ func Load() (*Config, error) {
 
 	if cfg.Server.Port <= 0 || cfg.Server.Port > 65535 {
 		return nil, fmt.Errorf("invalid server port: %d", cfg.Server.Port)
+	}
+	if cfg.DB.URL == "" {
+		return nil, fmt.Errorf("DATABASE_URL must be set explicitly; see .env.example for the demo workflow")
 	}
 	return cfg, nil
 }

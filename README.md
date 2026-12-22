@@ -33,7 +33,7 @@ refuses to boot without `ADMIN_TOKEN`.
 
 This repository is a portfolio showcase (not a production system) that proves SRE and system-design capability:
 
-- **Era 1 — Reliable Core (no AI):** accounts, double-entry ledger, payment orchestration, external rail integration (BI-FAST mock), notifications, and full observability. Every SRE fundamental — idempotency, circuit breakers, SLOs, graceful degradation — is proven here.
+- **Era 1 — Reliable Core (no AI):** accounts, double-entry ledger, payment orchestration, external rail integration (BI-FAST mock), and notifications. Proven in-repo: idempotency, compensation orchestration, an append-only ledger enforced by database grants, and structured logs ready for SLO measurement. Reliability and observability demonstrations (retry policy, circuit breakers, Prometheus/Grafana, SLO dashboards) live in the ai-reliability-lab overlay per ADR-008, not in this fixture.
 - **Era 2 — Intelligence Layer:** fraud detection added in three shippable increments: deterministic rules → ML anomaly scoring → LLM-generated explanations (AWS Bedrock). The LLM **explains; it never decides**. Approve/deny stays deterministic and auditable.
 
 This directly powers the 3-article series (SRE Foundation → Observability → AI Layer) and the 2026 portfolio goals.
@@ -86,7 +86,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the full blueprint, [docs/adr](docs/a
 |---|---|---|---|
 | **M0 Foundation & Hardening** | 15 Aug 2026 | OKR 1.3 | Repo + docs, GAP-01/GAP-02 fixes, compose, CI, OpenAPI |
 | M1 Core Money Movement | 30 Sep 2026 | OKR 1.4 | Account, Ledger, Fee (stub), Payment Gateway — one transfer end-to-end |
-| M2 Observability & Resilience | Sep–Oct 2026 | OKR 1.4 + Article 2 | Correlation ID, metrics, dashboards, circuit breaker, SLOs, load test |
+| M2 Observability & Resilience | moved to ai-reliability-lab overlay (ADR-008) | OKR 1.4 + Article 2 | Correlation ID, metrics, dashboards, circuit breaker, SLOs, load test measured externally against this fixture |
 | M3 Rule-Based Fraud Detection | Oct 2026 | OKR 1.6 p1 | Deterministic rules, REVIEW/APPROVE/DENY in transfer path |
 | M4 ML Risk Scoring | Oct 2026 | OKR 1.6 p2 | Isolation Forest anomaly score, rule-vs-ML divergence |
 | M5 LLM Explainability | Oct–Nov 2026 | OKR 1.6 close + Article 3 | Bedrock-generated explanations for REVIEW/DENY |
@@ -151,6 +151,7 @@ Compensation paths: rail failure → hold released + FAILED; debit/journal failu
 | [ADR-005](docs/adr/ADR-005-amounts-are-strings.md) | Amounts are strings end-to-end |
 | [ADR-006](docs/adr/ADR-006-shared-secret-auth.md) | Service-to-service auth via shared secret, not mTLS |
 | [ADR-007](docs/adr/ADR-007-all-writes-idempotent.md) | Every mutating write is idempotent on an explicit key, uniformly |
+| [ADR-008](docs/adr/ADR-008-era1-scope-reliability-lab.md) | Era 1 scope kept minimal; reliability and observability proven by the ai-reliability-lab overlay |
 
 ## License
 
