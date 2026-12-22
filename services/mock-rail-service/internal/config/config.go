@@ -115,7 +115,7 @@ func Load() (*Config, error) {
 			Enabled:           getEnvAsBool("RATE_LIMIT_ENABLED", true),
 		},
 
-		AdminToken: getEnv("ADMIN_TOKEN", "admin-secret-token-change-in-production"),
+		AdminToken: getEnv("ADMIN_TOKEN", ""),
 
 		Notification: NotificationConfig{
 			Enabled:    getEnvAsBool("NOTIFICATION_ENABLED", false),
@@ -156,6 +156,11 @@ func (c *Config) Validate() error {
 	}
 	if c.Database.User == "" {
 		return fmt.Errorf("database user cannot be empty")
+	}
+
+	// Validate admin token: this fixture ships no default secret.
+	if c.AdminToken == "" {
+		return fmt.Errorf("ADMIN_TOKEN must be set explicitly; see .env.example for the demo workflow")
 	}
 
 	// Validate rate limit
