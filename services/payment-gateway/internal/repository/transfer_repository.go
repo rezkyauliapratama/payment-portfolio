@@ -47,25 +47,48 @@ const cols = `transfer_id, idempotency_key, source_account_id, destination_accou
 func scanTransfer(row pgx.Row) (*models.Transfer, error) {
 	var t models.Transfer
 	var completedAt *time.Time
+	var description, fraudID, railID, holdID, errCode, errMsg *string
 	err := row.Scan(&t.TransferID, &t.IdempotencyKey, &t.SourceAccountID,
 		&t.DestinationAccount, &t.DestinationBankCode, &t.Amount, &t.Fee, &t.Currency,
-		&t.Description, &t.Status, &t.FraudAssessmentID, &t.RailTransactionID,
-		&t.HoldID, &t.ErrorCode, &t.ErrorMessage, &t.CreatedAt, &t.UpdatedAt, &completedAt)
+		&description, &t.Status, &fraudID, &railID, &holdID, &errCode, &errMsg,
+		&t.CreatedAt, &t.UpdatedAt, &completedAt)
 	if err != nil {
 		return nil, err
+	}
+	if description != nil {
+		t.Description = *description
+	}
+	if fraudID != nil {
+		t.FraudAssessmentID = *fraudID
+	}
+	if railID != nil {
+		t.RailTransactionID = *railID
+	}
+	if holdID != nil {
+		t.HoldID = *holdID
+	}
+	if errCode != nil {
+		t.ErrorCode = *errCode
+	}
+	if errMsg != nil {
+		t.ErrorMessage = *errMsg
 	}
 	t.CompletedAt = completedAt
 	return &t, nil
 }
 
 func (r *transferRepository) Create(ctx context.Context, t *models.Transfer) error {
+	fee := t.Fee
+	if fee == "" {
+		fee = "0.00" // fee is computed later in the flow; column is NUMERIC NOT NULL
+	}
 	_, err := r.db.Exec(ctx, `
 		INSERT INTO transfers (transfer_id, idempotency_key, source_account_id,
 			destination_account_number, destination_bank_code, amount, fee, currency,
 			description, status)
 		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
 		t.TransferID, t.IdempotencyKey, t.SourceAccountID, t.DestinationAccount,
-		t.DestinationBankCode, t.Amount, t.Fee, t.Currency, t.Description, t.Status)
+		t.DestinationBankCode, t.Amount, fee, t.Currency, t.Description, t.Status)
 	if err != nil {
 		if isUniqueViolation(err) {
 			return ErrDuplicate
@@ -101,9 +124,9 @@ func (r *transferRepository) GetByID(ctx context.Context, id string) (*models.Tr
 
 func (r *transferRepository) UpdateStatus(ctx context.Context, id, status, errCode, errMsg string) error {
 	_, err := r.db.Exec(ctx, `
-		UPDATE transfers SET status=$2, error_code=$3, error_message=$4, updated_at=NOW(),
-			completed_at = CASE WHEN $2 IN ('COMPLETED','FAILED','COMPENSATED') THEN NOW() ELSE completed_at END
-		WHERE transfer_id=$1`, id, status, errCode, errMsg)
+		UPDATE transfers SET status=$2::varchar, error_code=$3::varchar, error_message=$4::text, updated_at=NOW(),
+			completed_at = CASE WHEN $2::varchar IN ('COMPLETED','FAILED','COMPENSATED') THEN NOW() ELSE completed_at END
+		WHERE transfer_id=$1::varchar`, id, status, errCode, errMsg)
 	return err
 }
 

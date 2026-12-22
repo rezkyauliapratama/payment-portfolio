@@ -93,6 +93,10 @@ services:
       RATE_LIMIT_ENABLED: "true"
       RATE_LIMIT_RPM: 1000
       ADMIN_TOKEN: ${PP_ADMIN_TOKEN:?PP_ADMIN_TOKEN wajib diset lewat .env atau environment; lihat .env.example}
+      # Deterministic demo knob (WP6): 100 = every rail transfer completes
+      # success, 0 = every transfer completes as rail failure. Default keeps
+      # the historical randomized behavior.
+      RAIL_SUCCESS_RATE: ${RAIL_SUCCESS_RATE:-98}
       NOTIFICATION_ENABLED: "true"
       NOTIFICATION_SERVICE_URL: http://notification:8080
     ports:
