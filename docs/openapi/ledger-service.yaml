@@ -1,0 +1,336 @@
+openapi: 3.0.0
+info:
+  title: Ledger Service
+  description: |
+    Double-entry append-only journal of the fixture (Era 1, M1). Journals must
+    balance (sum of signed amounts zero); the balance assertion runs as a
+    deferred constraint trigger at commit (WP4 fix). Writes are idempotent on
+    transactionId (ADR-007). The application role has SELECT and INSERT only;
+    UPDATE and DELETE are revoked at the database level (ADR-008, WP2).
+  version: 1.0.0
+servers:
+  - url: http://localhost:8091
+paths:
+  /health:
+    get:
+      summary: Liveness probe
+      operationId: ledgerHealth
+      responses:
+        "200":
+          description: Service alive
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+  /ready:
+    get:
+      summary: Readiness probe (database ping)
+      operationId: ledgerReady
+      responses:
+        "200":
+          description: Database reachable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+        "503":
+          description: Database not reachable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+  /api/v1/journal-entries:
+    post:
+      summary: Post a balanced journal (idempotent on transactionId)
+      operationId: postJournal
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JournalEntryRequest"
+      responses:
+        "201":
+          description: Journal posted with all legs
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JournalEntryResponse"
+        "400":
+          description: Invalid body or missing transactionId/entries (LED-E400)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: transactionId already posted (LED-E409)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: Journal does not balance; trigger LED-E422
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: Rate limit exceeded (LED-E429)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/journal-entries/{id}:
+    get:
+      summary: Read a journal with its legs
+      operationId: getJournal
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Journal identifier (uuid)
+      responses:
+        "200":
+          description: Journal and entries
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JournalEntryResponse"
+        "404":
+          description: Journal not found (LED-E404)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: Rate limit exceeded (LED-E429)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/journal-entries/{id}/reversal:
+    post:
+      summary: Post a reversing journal (compensation)
+      operationId: reversal
+      description: |
+        Creates a new journal whose legs mirror the original with swapped
+        DEBIT/CREDIT types; the original journal is never modified
+        (append-only contract).
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Journal identifier (uuid) of the journal to reverse
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reversalTransactionId]
+              properties:
+                reversalTransactionId:
+                  type: string
+                  description: Idempotency key of the reversing journal
+      responses:
+        "201":
+          description: Reversing journal posted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JournalEntryResponse"
+        "400":
+          description: Invalid body or missing reversalTransactionId (LED-E400)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Original journal not found (LED-E404)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: Rate limit exceeded (LED-E429)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/accounts/{id}/balance:
+    get:
+      summary: Ledger-computed balance for an account
+      operationId: ledgerGetBalance
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Account identifier used in journal legs
+      responses:
+        "200":
+          description: Net balance derived from journal entries
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BalanceResponse"
+        "404":
+          description: Account has no ledger history (LED-E404)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: Rate limit exceeded (LED-E429)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/accounts/{id}/transactions:
+    get:
+      summary: Journal history of an account
+      operationId: getTransactions
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            default: 0
+      responses:
+        "200":
+          description: Journals touching the account, newest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/JournalEntryResponse"
+        "404":
+          description: Account not found (LED-E404)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: Rate limit exceeded (LED-E429)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+components:
+  schemas:
+    HealthResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          example: healthy
+        service:
+          type: string
+          example: ledger-service
+        version:
+          type: string
+    JournalEntryRequest:
+      type: object
+      required: [transactionId, transactionType, entries]
+      properties:
+        transactionId:
+          type: string
+          description: Idempotency key (ADR-007)
+        transactionType:
+          type: string
+          example: TRANSFER
+        description:
+          type: string
+        entries:
+          type: array
+          minItems: 2
+          items:
+            $ref: "#/components/schemas/EntryInput"
+    EntryInput:
+      type: object
+      required: [accountId, entryType, amount, currency]
+      properties:
+        accountId:
+          type: string
+        entryType:
+          type: string
+          enum: [DEBIT, CREDIT]
+        amount:
+          type: string
+          description: Decimal amount as string (ADR-005)
+        currency:
+          type: string
+          maxLength: 3
+    JournalEntryResponse:
+      type: object
+      properties:
+        journalId:
+          type: string
+        transactionId:
+          type: string
+        transactionType:
+          type: string
+        description:
+          type: string
+        postedAt:
+          type: string
+          format: date-time
+        entries:
+          type: array
+          items:
+            $ref: "#/components/schemas/LedgerEntryResponse"
+    LedgerEntryResponse:
+      type: object
+      properties:
+        entryId:
+          type: string
+        journalId:
+          type: string
+        accountId:
+          type: string
+        entryType:
+          type: string
+          enum: [DEBIT, CREDIT]
+        amount:
+          type: string
+        currency:
+          type: string
+    BalanceResponse:
+      type: object
+      properties:
+        accountId:
+          type: string
+        balance:
+          type: string
+        currency:
+          type: string
+    ErrorResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        error:
+          type: string
+        response_code:
+          type: string
+          description: |
+            Machine code: LED-E400 invalid request, LED-E404 not found,
+            LED-E409 duplicate transaction, LED-E422 unbalanced journal,
+            LED-E429 rate limited

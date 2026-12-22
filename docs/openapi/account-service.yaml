@@ -1,0 +1,395 @@
+openapi: 3.0.0
+info:
+  title: Account Service
+  description: |
+    Internal balance keeper of the payment-portfolio fixture (Era 1, M1).
+    Amounts travel as strings (ADR-005). Holds reserve funds optimistically;
+    Debit releases its hold atomically in one transaction. Hold replay is
+    idempotent on referenceId (ADR-007); a background sweeper releases holds
+    past expires_at. Writes are guarded by an optimistic version check.
+  version: 1.0.0
+servers:
+  - url: http://localhost:8090
+paths:
+  /health:
+    get:
+      summary: Liveness probe
+      operationId: accountHealth
+      responses:
+        "200":
+          description: Service alive
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+  /ready:
+    get:
+      summary: Readiness probe (database ping)
+      operationId: accountReady
+      responses:
+        "200":
+          description: Database reachable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+        "503":
+          description: Database not reachable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+  /api/v1/accounts:
+    post:
+      summary: Create an account
+      operationId: createAccount
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateAccountRequest"
+      responses:
+        "201":
+          description: Account created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountResponse"
+        "400":
+          description: Invalid body or missing required fields (ACC-E400)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Account number already exists (ACC-E409)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: Rate limit exceeded (ACC-E429)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/accounts/{id}/balance:
+    get:
+      summary: Read account balances
+      operationId: getBalance
+      parameters:
+        - $ref: "#/components/parameters/AccountId"
+      responses:
+        "200":
+          description: Current available and hold balance
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountResponse"
+        "404":
+          description: Account not found (ACC-E404)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: Rate limit exceeded (ACC-E429)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/accounts/{id}/hold:
+    post:
+      summary: Reserve funds with a hold (idempotent on referenceId)
+      operationId: createHold
+      description: |
+        Replaying the same referenceId returns the stored hold instead of
+        inserting a new one (ADR-007).
+      parameters:
+        - $ref: "#/components/parameters/AccountId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateHoldRequest"
+      responses:
+        "201":
+          description: Hold created or replayed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HoldResponse"
+        "400":
+          description: Invalid body, bad amount, or missing fields (ACC-E400)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "402":
+          description: Insufficient available balance (ACC-E402)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Account not found (ACC-E404)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Reference already has an active hold (ACC-E410)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: Rate limit exceeded (ACC-E429)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/accounts/{id}/debit:
+    post:
+      summary: Debit funds and release the matching hold atomically
+      operationId: debit
+      parameters:
+        - $ref: "#/components/parameters/AccountId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DebitRequest"
+      responses:
+        "200":
+          description: Debit applied, hold released
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountResponse"
+        "400":
+          description: Invalid body or missing fields (ACC-E400)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "402":
+          description: Insufficient balance after hold release (ACC-E402)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Account or hold not found (ACC-E404, ACC-E411)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: |
+            Hold already released, debit amount differs from held amount, or
+            optimistic version conflict (ACC-E411, ACC-E412, ACC-E409C)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: Rate limit exceeded (ACC-E429)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/accounts/{id}/credit:
+    post:
+      summary: Credit funds (rollback target for compensation)
+      operationId: credit
+      parameters:
+        - $ref: "#/components/parameters/AccountId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreditRequest"
+      responses:
+        "200":
+          description: Credit applied
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountResponse"
+        "400":
+          description: Invalid body or missing fields (ACC-E400)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Account not found (ACC-E404)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: Rate limit exceeded (ACC-E429)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/accounts/{id}/hold/{holdId}:
+    delete:
+      summary: Release a hold without debit (compensation path, idempotent)
+      operationId: releaseHold
+      parameters:
+        - $ref: "#/components/parameters/AccountId"
+        - name: holdId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Hold released
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountResponse"
+        "404":
+          description: Hold or account not found (ACC-E411, ACC-E404)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: Rate limit exceeded (ACC-E429)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+components:
+  parameters:
+    AccountId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+      description: Account identifier (uuid)
+  schemas:
+    HealthResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          example: healthy
+        service:
+          type: string
+          example: account-service
+        version:
+          type: string
+    CreateAccountRequest:
+      type: object
+      required: [customerId, accountNumber, accountType]
+      properties:
+        customerId:
+          type: string
+        accountNumber:
+          type: string
+        accountType:
+          type: string
+          enum: [savings, current]
+        currency:
+          type: string
+          default: IDR
+          maxLength: 3
+        initialBalance:
+          type: string
+          description: Decimal amount as string (ADR-005)
+    AccountResponse:
+      type: object
+      properties:
+        accountId:
+          type: string
+        accountNumber:
+          type: string
+        accountType:
+          type: string
+        currency:
+          type: string
+        availableBalance:
+          type: string
+        holdBalance:
+          type: string
+        status:
+          type: string
+          example: ACTIVE
+        version:
+          type: integer
+    CreateHoldRequest:
+      type: object
+      required: [amount, referenceId]
+      properties:
+        amount:
+          type: string
+        referenceId:
+          type: string
+          description: Idempotency key for hold replay (ADR-007)
+        expirySeconds:
+          type: integer
+          minimum: 1
+          description: Overrides the configured default TTL
+    HoldResponse:
+      type: object
+      properties:
+        holdId:
+          type: string
+        accountId:
+          type: string
+        amount:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+    DebitRequest:
+      type: object
+      required: [amount, transactionId, holdId]
+      properties:
+        amount:
+          type: string
+        transactionId:
+          type: string
+        holdId:
+          type: string
+          description: Must match an unreleased hold; released atomically
+        description:
+          type: string
+    CreditRequest:
+      type: object
+      required: [amount, transactionId]
+      properties:
+        amount:
+          type: string
+        transactionId:
+          type: string
+        description:
+          type: string
+    ErrorResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        error:
+          type: string
+          description: Human-readable message
+        response_code:
+          type: string
+          description: |
+            Machine code: ACC-E400 invalid request, ACC-E402 insufficient
+            balance, ACC-E404 not found, ACC-E409 duplicate account,
+            ACC-E410 duplicate hold reference, ACC-E411 hold missing,
+            ACC-E412 debit amount mismatch, ACC-E409C optimistic lock
+            conflict, ACC-E429 rate limited
