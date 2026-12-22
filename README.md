@@ -153,6 +153,23 @@ Compensation paths: rail failure → hold released + FAILED; debit/journal failu
 | [ADR-007](docs/adr/ADR-007-all-writes-idempotent.md) | Every mutating write is idempotent on an explicit key, uniformly |
 | [ADR-008](docs/adr/ADR-008-era1-scope-reliability-lab.md) | Era 1 scope kept minimal; reliability and observability proven by the ai-reliability-lab overlay |
 
+## API contracts
+
+`docs/openapi/` holds one OpenAPI 3.0 spec per HTTP service, generated from
+the handlers and dto of each service and checked with
+`openapi-spec-validator`:
+
+- `account-service.yaml`: accounts, balance, holds, debit, credit, release
+- `ledger-service.yaml`: journals, reversal, ledger balance and transactions
+- `fee-service.yaml`: fee calculation
+- `payment-gateway.yaml`: transfers with Idempotency-Key and terminal statuses
+- `mock-rail-service.yaml`: rail simulate and admin introspection
+- `notification-service.yaml`: notification dispatch and recipient history
+
+Error bodies share one shape (`success`, `error`, `response_code`) and every
+documented code matches the constants in the service dto (ACC-, LED-, FEE-,
+GW-, RAIL- prefixes), so harnesses and reviewers can assert on codes directly.
+
 ## Testing
 
 Unit tests use injected fakes (gateway compensation and idempotency, account

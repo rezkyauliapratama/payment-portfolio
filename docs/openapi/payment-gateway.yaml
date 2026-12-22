@@ -1,0 +1,218 @@
+openapi: 3.0.0
+info:
+  title: Payment Gateway
+  description: |
+    Orchestrator of the fixture (ADR-001). POST /transfers runs the M1 flow:
+    idempotency replay on the Idempotency-Key header (ADR-007), hold, fee,
+    rail initiate and poll, debit, journal, notify. Failures trigger explicit
+    compensation: hold release on rail or debit failure, reversal journal plus
+    credit rollback on journal failure. Statuses walk
+    PENDING, PROCESSING, COMPLETED, FAILED, COMPENSATED.
+  version: 1.0.0
+servers:
+  - url: http://localhost:8093
+paths:
+  /health:
+    get:
+      summary: Liveness probe
+      operationId: gatewayHealth
+      responses:
+        "200":
+          description: Service alive
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+  /ready:
+    get:
+      summary: Readiness probe (database ping)
+      operationId: gatewayReady
+      responses:
+        "200":
+          description: Database reachable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+        "503":
+          description: Database not reachable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+  /api/v1/transfers:
+    post:
+      summary: Initiate a transfer (idempotent on Idempotency-Key header)
+      operationId: createTransfer
+      description: |
+        Returns 202 as soon as the transfer row exists; orchestration
+        completes synchronously before the response is built, so the returned
+        body already carries the terminal status (COMPLETED, FAILED, or
+        COMPENSATED). Replaying a known Idempotency-Key returns the stored
+        transfer without touching account, rail, or ledger.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            maxLength: 100
+          description: Client-supplied idempotency key (ADR-007)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateTransferRequest"
+      responses:
+        "202":
+          description: Transfer accepted and orchestrated to a terminal status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TransferResponse"
+        "400":
+          description: Missing Idempotency-Key or invalid body (GW-E400)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: Rate limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/transfers/{id}:
+    get:
+      summary: Read a transfer by id
+      operationId: getTransfer
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Transfer identifier (XFER- prefix)
+      responses:
+        "200":
+          description: Transfer state including rail reference and error info
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TransferResponse"
+        "404":
+          description: Transfer not found (GW-E404)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: Rate limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+components:
+  schemas:
+    HealthResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          example: healthy
+        service:
+          type: string
+          example: payment-gateway
+        version:
+          type: string
+    CreateTransferRequest:
+      type: object
+      required: [sourceAccountId, destinationAccountNumber, destinationBankCode, amount]
+      properties:
+        sourceAccountId:
+          type: string
+        sourceAccountNumber:
+          type: string
+          description: |
+            Sent to the rail as source account; defaults to sourceAccountId
+            when omitted (demo mode)
+        sourceBankCode:
+          type: string
+          maxLength: 8
+          description: Defaults to CENAIDJA when omitted (demo mode)
+        destinationAccountNumber:
+          type: string
+        destinationAccountName:
+          type: string
+        destinationBankCode:
+          type: string
+          maxLength: 8
+        amount:
+          type: string
+          description: Decimal amount as string (ADR-005)
+        currency:
+          type: string
+          default: IDR
+          maxLength: 3
+        description:
+          type: string
+          maxLength: 200
+    TransferResponse:
+      type: object
+      properties:
+        transferId:
+          type: string
+          example: XFER-01a2b3c4
+        status:
+          type: string
+          enum: [PENDING, PROCESSING, COMPLETED, FAILED, COMPENSATED]
+        sourceAccountId:
+          type: string
+        destinationAccountNumber:
+          type: string
+        destinationBankCode:
+          type: string
+        amount:
+          type: string
+        fee:
+          type: string
+        currency:
+          type: string
+        description:
+          type: string
+        fraudAssessmentId:
+          type: string
+        railTransactionId:
+          type: string
+          description: Reference into the Mock Rail transaction log
+        errorCode:
+          type: string
+          description: |
+            Terminal failure code - GW-E409 insufficient funds or rail
+            rejected, GW-E503 rail unavailable or poll timeout, GW-E500
+            internal compensation trigger
+        errorMessage:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        completedAt:
+          type: string
+          format: date-time
+    ErrorResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        error:
+          type: string
+        response_code:
+          type: string
+          description: |
+            Machine codes - GW-E400 invalid request, GW-E402 fraud deny,
+            GW-E404 not found, GW-E409 insufficient funds, GW-E503 rail down
