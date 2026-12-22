@@ -3,6 +3,7 @@ package repository
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 
@@ -100,11 +101,21 @@ func (r *ledgerRepository) loadJournal(ctx context.Context, where string, arg st
 		SELECT j.journal_id, j.transaction_id, j.transaction_type, j.description, j.metadata, j.posted_at
 		FROM journal_entries j `+where, arg)
 	var j models.JournalEntry
-	if err := row.Scan(&j.JournalID, &j.TransactionID, &j.TransactionType, &j.Description, &j.Metadata, &j.PostedAt); err != nil {
+	var description *string
+	var metadata []byte
+	if err := row.Scan(&j.JournalID, &j.TransactionID, &j.TransactionType, &description, &metadata, &j.PostedAt); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, ErrNotFound
 		}
 		return nil, err
+	}
+	if description != nil {
+		j.Description = *description
+	}
+	if metadata != nil {
+		if err := json.Unmarshal(metadata, &j.Metadata); err != nil {
+			return nil, fmt.Errorf("decode metadata: %w", err)
+		}
 	}
 
 	rows, err := r.db.Query(ctx, `

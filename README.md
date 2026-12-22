@@ -170,6 +170,31 @@ Error bodies share one shape (`success`, `error`, `response_code`) and every
 documented code matches the constants in the service dto (ACC-, LED-, FEE-,
 GW-, RAIL- prefixes), so harnesses and reviewers can assert on codes directly.
 
+## Verified demo path (WP6)
+
+`scripts/demo-path.sh` records the three paths that matter, against a healthy
+stack, and fails loudly if any assertion misses:
+
+1. SUCCESS: 5 jt transfer ends COMPLETED with balanced journal, debit applied,
+   notification mail in Mailpit, and idempotency replay returning the same
+   transfer without side effects
+2. RAIL FAILURE: with `RAIL_SUCCESS_RATE=0` the rail completes FAILED; the
+   gateway releases the hold and marks FAILED while available balance returns
+   intact
+3. COMPENSATION: with the ledger stopped after a successful rail leg, debit
+   runs, journal post fails, credit rollback runs, and the transfer lands
+   COMPENSATED with balance restored
+
+The transcript of the reference run is kept in
+`docs/demo-recording-2026-12-22.log`. `RAIL_SUCCESS_RATE` (compose env, default
+98) makes the simulator deterministic for recordings: 100 = always success,
+0 = always rail failure.
+
+Identifier columns that cross service boundaries are VARCHAR, not UUID
+(migrations 003/004): prefixed ids like `XFER-`, `HOLD-`, `JRN-`, `ENT-` and
+plain account numbers are legal values there; UUID typing rejected them with
+SQLSTATE 22P02 and silently broke runtime paths before WP6.
+
 ## Testing
 
 Unit tests use injected fakes (gateway compensation and idempotency, account

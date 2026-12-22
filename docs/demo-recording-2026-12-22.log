@@ -1,0 +1,155 @@
+=== 0. state awal ===
+-- saldo akun seed
+{
+    "accountId": "acc00001-0000-4000-8000-000000000001",
+    "accountNumber": "1122334455",
+    "accountType": "savings",
+    "currency": "IDR",
+    "availableBalance": "25000000.00",
+    "holdBalance": "0",
+    "status": "ACTIVE",
+    "version": 1
+}
+=== 1. SUCCESS path ===
+{
+    "transferId": "XFER-01a29e7e-bba8-75d3-8963-1b18d4ac8b8f",
+    "status": "COMPLETED",
+    "sourceAccountId": "acc00001-0000-4000-8000-000000000001",
+    "destinationAccountNumber": "9876543210",
+    "destinationBankCode": "BDINIDJA",
+    "amount": "5000000.00",
+    "fee": "2500.00",
+    "currency": "IDR",
+    "description": "demo: jalur sukses",
+    "railTransactionId": "RAIL-01a29e7e-bbbf-75ca-9bc9-3ca93bbfcad9",
+    "createdAt": "2026-12-22T23:03:55+07:00",
+    "updatedAt": "2026-12-22T23:03:57+07:00",
+    "completedAt": "2026-12-22T23:03:57+07:00"
+}
+-- replay idempotency key sama
+replay transferId: XFER-01a29e7e-bba8-75d3-8963-1b18d4ac8b8f status: COMPLETED
+-- saldo setelah debit 5 jt
+{
+    "accountId": "acc00001-0000-4000-8000-000000000001",
+    "accountNumber": "1122334455",
+    "accountType": "savings",
+    "currency": "IDR",
+    "availableBalance": "20000000.00",
+    "holdBalance": "0",
+    "status": "ACTIVE",
+    "version": 3
+}
+-- jurnal ledger untuk transfer ini
+[
+    {
+        "journalId": "JRN-01a29e7e-c3a1-7b8e-a575-f7487f05a183",
+        "transactionId": "XFER-01a29e7e-bba8-75d3-8963-1b18d4ac8b8f",
+        "transactionType": "TRANSFER",
+        "description": "BI-FAST transfer",
+        "postedAt": "2026-12-22T23:03:57+07:00",
+        "entries": [
+            {
+                "entryId": "ENT-01a29e7e-c3a1-7b8f-b9e7-01a2d7bb306c",
+                "journalId": "JRN-01a29e7e-c3a1-7b8e-a575-f7487f05a183",
+                "accountId": "acc00001-0000-4000-8000-000000000001",
+                "entryType": "DEBIT",
+                "amount": "5000000.00",
+                "currency": "IDR"
+            },
+            {
+                "entryId": "ENT-01a29e7e-c3a1-7b90-9957-f762e7a5aa05",
+                "journalId": "JRN-01a29e7e-c3a1-7b8e-a575-f7487f05a183",
+                "accountId": "9876543210",
+                "entryType": "CREDIT",
+                "amount": "5000000.00",
+                "currency": "IDR"
+            }
+        ]
+    }
+]
+-- jumlah email di mailpit
+messages: 2
+=== 2. RAIL FAILURE path ===
+ Container payment-postgres-rail Recreate 
+ Container payment-postgres-rail Recreated 
+ Container payment-mock-rail Recreate 
+ Container payment-mock-rail Recreated 
+ Container payment-postgres-rail Starting 
+ Container payment-postgres-rail Started 
+ Container payment-postgres-rail Waiting 
+ Container payment-postgres-rail Healthy 
+ Container payment-mock-rail Starting 
+ Container payment-mock-rail Started 
+{
+    "transferId": "XFER-01a29e7f-0e64-75d3-8539-2487ae9ace68",
+    "status": "FAILED",
+    "sourceAccountId": "acc00001-0000-4000-8000-000000000001",
+    "destinationAccountNumber": "7777888899",
+    "destinationBankCode": "SNIAIDJA",
+    "amount": "3000000.00",
+    "fee": "0",
+    "currency": "IDR",
+    "description": "demo: rail gagal, hold harus dirilis",
+    "railTransactionId": "RAIL-01a29e7f-0e76-791f-b27e-307b255a7545",
+    "errorCode": "GW-E409",
+    "errorMessage": "rail transfer failed",
+    "createdAt": "2026-12-22T23:04:16+07:00",
+    "updatedAt": "2026-12-22T23:04:18+07:00",
+    "completedAt": "2026-12-22T23:04:18+07:00"
+}
+-- saldo dan hold setelah release (available harus kembali utuh, hold 0)
+{
+    "accountId": "acc00001-0000-4000-8000-000000000001",
+    "accountNumber": "1122334455",
+    "accountType": "savings",
+    "currency": "IDR",
+    "availableBalance": "20000000.00",
+    "holdBalance": "0",
+    "status": "ACTIVE",
+    "version": 5
+}
+=== 3. COMPENSATION path (ledger dimatikan setelah rail sukses) ===
+ Container payment-postgres-rail Running 
+ Container payment-mock-rail Recreate 
+ Container payment-mock-rail Recreated 
+ Container payment-postgres-rail Waiting 
+ Container payment-postgres-rail Healthy 
+ Container payment-mock-rail Starting 
+ Container payment-mock-rail Started 
+ Container payment-ledger-service Stopping 
+ Container payment-ledger-service Stopped 
+{
+    "transferId": "XFER-01a29e7f-2c34-75d3-a442-61075e3e20e0",
+    "status": "COMPENSATED",
+    "sourceAccountId": "acc00001-0000-4000-8000-000000000001",
+    "destinationAccountNumber": "9876543210",
+    "destinationBankCode": "BDINIDJA",
+    "amount": "2000000.00",
+    "fee": "0",
+    "currency": "IDR",
+    "description": "demo: journal gagal, compensation jalan",
+    "railTransactionId": "RAIL-01a29e7f-2c44-7acf-b862-3df617e720d3",
+    "errorCode": "GW-E500",
+    "errorMessage": "journal failed",
+    "createdAt": "2026-12-22T23:04:24+07:00",
+    "updatedAt": "2026-12-22T23:04:26+07:00",
+    "completedAt": "2026-12-22T23:04:26+07:00"
+}
+ Container payment-postgres-ledger Waiting 
+ Container payment-postgres-ledger Healthy 
+ Container payment-ledger-service Starting 
+ Container payment-ledger-service Started 
+-- saldo akhir (credit rollback harus mengembalikan available ke 20 jt)
+{
+    "accountId": "acc00001-0000-4000-8000-000000000001",
+    "accountNumber": "1122334455",
+    "accountType": "savings",
+    "currency": "IDR",
+    "availableBalance": "20000000.00",
+    "holdBalance": "0",
+    "status": "ACTIVE",
+    "version": 8
+}
+=== 4. ringkasan rail (admin) ===
+rail transactions: 8
+DEMO_SELESAI transfer_sukses=XFER-01a29e7e-bba8-75d3-8963-1b18d4ac8b8f
