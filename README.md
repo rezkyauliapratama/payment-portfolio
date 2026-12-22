@@ -6,6 +6,27 @@ A portfolio-grade microservices payment system that demonstrates the full arc: b
 
 **Version:** M0 (Foundation & Hardening) · **Status:** Active blueprint · **Owner:** Rezky Aulia Pratama
 
+> **Demo-only fixture.** Everything in this repository is a portfolio fixture for
+> measuring reliability engineering practice. It is not a production system and
+> must never be deployed as one. All credentials are supplied at runtime via
+> environment variables; see `.env.example` and copy it to `.env` before
+> `docker compose up`. The repository ships no default secrets.
+
+---
+
+## Running locally
+
+```bash
+cp .env.example .env   # then change both placeholder values
+docker compose up -d --build
+curl -s localhost:8080/health    # Mock Rail
+curl -s localhost:8093/health    # Payment Gateway
+```
+
+Without `.env` (or the equivalent exported variables) `docker compose config`
+fails fast with a message naming the missing variable, and `mock-rail-service`
+refuses to boot without `ADMIN_TOKEN`.
+
 ---
 
 ## Why this project exists
@@ -130,6 +151,11 @@ Compensation paths: rail failure → hold released + FAILED; debit/journal failu
 | [ADR-005](docs/adr/ADR-005-amounts-are-strings.md) | Amounts are strings end-to-end |
 | [ADR-006](docs/adr/ADR-006-shared-secret-auth.md) | Service-to-service auth via shared secret, not mTLS |
 | [ADR-007](docs/adr/ADR-007-all-writes-idempotent.md) | Every mutating write is idempotent on an explicit key, uniformly |
+
+## License
+
+MIT — see [LICENSE](LICENSE). This repository is a demo-only fixture and is not
+intended for production use.
 
 ## Related
 

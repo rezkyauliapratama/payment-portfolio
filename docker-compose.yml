@@ -2,6 +2,11 @@
 # One-command boot: Postgres per service + existing services (Mock Rail, Notification).
 # M1 services (Account, Ledger, Fee, Payment Gateway) land in the next milestone.
 #
+# DEMO-ONLY FIXTURE: bukan sistem produksi. Kredensial tidak boleh hardcode;
+# semua secret dibaca dari environment. Salin .env.example menjadi .env lalu
+# ganti nilainya sebelum `docker compose up`.
+#
+#   cp .env.example .env
 #   docker compose up -d --build
 #   curl -s localhost:8080/health    # Mock Rail
 #   curl -s localhost:8081/health    # Notification
@@ -19,7 +24,7 @@ services:
     environment:
       POSTGRES_DB: mockrail
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_PASSWORD: ${PP_DB_PASSWORD:?PP_DB_PASSWORD wajib diset lewat .env atau environment; lihat .env.example}
       POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
     ports:
       - "5432:5432"
@@ -44,7 +49,7 @@ services:
     environment:
       POSTGRES_DB: notification
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_PASSWORD: ${PP_DB_PASSWORD:?PP_DB_PASSWORD wajib diset lewat .env atau environment; lihat .env.example}
       POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
     ports:
       - "5433:5432"
@@ -64,8 +69,8 @@ services:
   # ============================================================
   mock-rail:
     build:
-      context: ./services/mock-rail-service
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: services/mock-rail-service/Dockerfile
     container_name: payment-mock-rail
     restart: unless-stopped
     environment:
@@ -79,7 +84,7 @@ services:
       DB_PORT: 5432
       DB_NAME: mockrail
       DB_USER: postgres
-      DB_PASSWORD: postgres
+      DB_PASSWORD: ${PP_DB_PASSWORD:?PP_DB_PASSWORD wajib diset lewat .env atau environment; lihat .env.example}
       DB_SSL_MODE: disable
       DB_MAX_CONNS: 25
       DB_MIN_CONNS: 5
@@ -87,7 +92,7 @@ services:
       DB_MAX_CONN_IDLE_TIME: 30m
       RATE_LIMIT_ENABLED: "true"
       RATE_LIMIT_RPM: 1000
-      ADMIN_TOKEN: ${ADMIN_TOKEN:-your-secure-admin-token-change-in-production}
+      ADMIN_TOKEN: ${PP_ADMIN_TOKEN:?PP_ADMIN_TOKEN wajib diset lewat .env atau environment; lihat .env.example}
       NOTIFICATION_ENABLED: "true"
       NOTIFICATION_SERVICE_URL: http://notification:8080
     ports:
@@ -96,7 +101,7 @@ services:
       postgres-rail:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8080/health"]
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:8080/health"]
       interval: 30s
       timeout: 5s
       retries: 3
@@ -109,14 +114,14 @@ services:
   # ============================================================
   notification:
     build:
-      context: ./services/notification-service
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: services/notification-service/Dockerfile
     container_name: payment-notification
     restart: unless-stopped
     environment:
       ENVIRONMENT: production
       SERVER_PORT: "8080"
-      DATABASE_URL: postgres://postgres:postgres@postgres-notification:5432/notification?sslmode=disable
+      DATABASE_URL: postgres://postgres:${PP_DB_PASSWORD:?PP_DB_PASSWORD wajib diset lewat .env atau environment; lihat .env.example}@postgres-notification:5432/notification?sslmode=disable
       LOG_LEVEL: info
       SMTP_HOST: mailpit
       SMTP_PORT: "1025"
@@ -127,7 +132,7 @@ services:
       postgres-notification:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8080/health"]
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:8080/health"]
       interval: 30s
       timeout: 5s
       retries: 3
@@ -159,7 +164,7 @@ services:
     environment:
       POSTGRES_DB: account
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_PASSWORD: ${PP_DB_PASSWORD:?PP_DB_PASSWORD wajib diset lewat .env atau environment; lihat .env.example}
       POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
     ports:
       - "5434:5432"
@@ -184,7 +189,7 @@ services:
     environment:
       POSTGRES_DB: ledger
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_PASSWORD: ${PP_DB_PASSWORD:?PP_DB_PASSWORD wajib diset lewat .env atau environment; lihat .env.example}
       POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
     ports:
       - "5435:5432"
@@ -209,7 +214,7 @@ services:
     environment:
       POSTGRES_DB: gateway
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_PASSWORD: ${PP_DB_PASSWORD:?PP_DB_PASSWORD wajib diset lewat .env atau environment; lihat .env.example}
       POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
     ports:
       - "5436:5432"
@@ -229,8 +234,8 @@ services:
   # ============================================================
   account-service:
     build:
-      context: ./services/account-service
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: services/account-service/Dockerfile
     container_name: payment-account-service
     restart: unless-stopped
     environment:
@@ -238,7 +243,7 @@ services:
       VERSION: 1.0.0
       LOG_LEVEL: info
       SERVER_PORT: "8090"
-      DATABASE_URL: postgres://postgres:postgres@postgres-account:5432/account?sslmode=disable
+      DATABASE_URL: postgres://postgres:${PP_DB_PASSWORD:?PP_DB_PASSWORD wajib diset lewat .env atau environment; lihat .env.example}@postgres-account:5432/account?sslmode=disable
       HOLD_DEFAULT_TTL_SECONDS: "300"
       HOLD_SWEEP_INTERVAL_SECONDS: 30s
       OPTIMISTIC_LOCK_MAX_RETRIES: "3"
@@ -248,7 +253,7 @@ services:
       postgres-account:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8090/health"]
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:8090/health"]
       interval: 30s
       timeout: 5s
       retries: 3
@@ -261,8 +266,8 @@ services:
   # ============================================================
   ledger-service:
     build:
-      context: ./services/ledger-service
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: services/ledger-service/Dockerfile
     container_name: payment-ledger-service
     restart: unless-stopped
     environment:
@@ -270,7 +275,7 @@ services:
       VERSION: 1.0.0
       LOG_LEVEL: info
       SERVER_PORT: "8091"
-      DATABASE_URL: postgres://postgres:postgres@postgres-ledger:5432/ledger?sslmode=disable
+      DATABASE_URL: postgres://postgres:${PP_DB_PASSWORD:?PP_DB_PASSWORD wajib diset lewat .env atau environment; lihat .env.example}@postgres-ledger:5432/ledger?sslmode=disable
       ACCOUNT_SERVICE_URL: http://account-service:8090
       RECONCILE_CRON: "*/15 * * * *"
     ports:
@@ -279,7 +284,7 @@ services:
       postgres-ledger:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8091/health"]
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:8091/health"]
       interval: 30s
       timeout: 5s
       retries: 3
@@ -292,8 +297,8 @@ services:
   # ============================================================
   fee-service:
     build:
-      context: ./services/fee-service
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: services/fee-service/Dockerfile
     container_name: payment-fee-service
     restart: unless-stopped
     environment:
@@ -306,7 +311,7 @@ services:
     ports:
       - "8092:8092"
     healthcheck:
-      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8092/health"]
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:8092/health"]
       interval: 30s
       timeout: 5s
       retries: 3
@@ -319,8 +324,8 @@ services:
   # ============================================================
   payment-gateway:
     build:
-      context: ./services/payment-gateway
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: services/payment-gateway/Dockerfile
     container_name: payment-gateway
     restart: unless-stopped
     environment:
@@ -328,7 +333,7 @@ services:
       VERSION: 1.0.0
       LOG_LEVEL: info
       SERVER_PORT: "8093"
-      DATABASE_URL: postgres://postgres:postgres@postgres-gateway:5432/gateway?sslmode=disable
+      DATABASE_URL: postgres://postgres:${PP_DB_PASSWORD:?PP_DB_PASSWORD wajib diset lewat .env atau environment; lihat .env.example}@postgres-gateway:5432/gateway?sslmode=disable
       ACCOUNT_SERVICE_URL: http://account-service:8090
       LEDGER_SERVICE_URL: http://ledger-service:8091
       FEE_SERVICE_URL: http://fee-service:8092
@@ -348,7 +353,7 @@ services:
       fee-service:
         condition: service_started
     healthcheck:
-      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8093/health"]
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:8093/health"]
       interval: 30s
       timeout: 5s
       retries: 3
