@@ -12,7 +12,7 @@ INSERT INTO accounts (
     balance, currency, status, is_active, is_blocked, created_at, updated_at
 ) VALUES
 (
-    uuid_generate_v4(),
+    'ba110000-0000-4000-8000-000000000001'::uuid,
     'BRINIDJA',  -- Bank BRI
     '1234567890',
     'John Doe',
@@ -26,7 +26,7 @@ INSERT INTO accounts (
     NOW()
 ),
 (
-    uuid_generate_v4(),
+    'ba110000-0000-4000-8000-000000000002'::uuid,
     'BRINIDJA',
     '1111222233',
     'Andi Wijaya',
@@ -46,7 +46,7 @@ INSERT INTO accounts (
     balance, currency, status, is_active, is_blocked, created_at, updated_at
 ) VALUES
 (
-    uuid_generate_v4(),
+    'ba110000-0000-4000-8000-000000000003'::uuid,
     'BMRIIDJA',  -- Bank Mandiri
     '0987654321',
     'Jane Smith',
@@ -60,7 +60,7 @@ INSERT INTO accounts (
     NOW()
 ),
 (
-    uuid_generate_v4(),
+    'ba110000-0000-4000-8000-000000000004'::uuid,
     'BMRIIDJA',
     '5555666677',
     'Budi Santoso',
@@ -80,7 +80,7 @@ INSERT INTO accounts (
     balance, currency, status, is_active, is_blocked, created_at, updated_at
 ) VALUES
 (
-    uuid_generate_v4(),
+    'ba110000-0000-4000-8000-000000000005'::uuid,
     'CENAIDJA',  -- Bank BCA
     '1122334455',
     'Alice Johnson',
@@ -94,7 +94,7 @@ INSERT INTO accounts (
     NOW()
 ),
 (
-    uuid_generate_v4(),
+    'ba110000-0000-4000-8000-000000000006'::uuid,
     'CENAIDJA',
     '9988776655',
     'PT Sukses Jaya',
@@ -114,7 +114,7 @@ INSERT INTO accounts (
     balance, currency, status, is_active, is_blocked, created_at, updated_at
 ) VALUES
 (
-    uuid_generate_v4(),
+    'ba110000-0000-4000-8000-000000000007'::uuid,
     'BNINIDJA',  -- Bank BNI
     '6677889900',
     'Bob Brown',
@@ -128,7 +128,7 @@ INSERT INTO accounts (
     NOW()
 ),
 (
-    uuid_generate_v4(),
+    'ba110000-0000-4000-8000-000000000008'::uuid,
     'BNINIDJA',
     '4444333322',
     'Charlie Davis',
@@ -148,7 +148,7 @@ INSERT INTO accounts (
     balance, currency, status, is_active, is_blocked, created_at, updated_at
 ) VALUES
 (
-    uuid_generate_v4(),
+    'ba110000-0000-4000-8000-000000000009'::uuid,
     'SNIAIDJA',  -- Bank Sinarmas
     '7777888899',
     'Rezky Aulia Pratama',
@@ -162,7 +162,7 @@ INSERT INTO accounts (
     NOW()
 ),
 (
-    uuid_generate_v4(),
+    'ba110000-0000-4000-8000-000000000010'::uuid,
     'SNIAIDJA',
     '2222111100',
     'PT Teknologi Indonesia',
@@ -182,7 +182,7 @@ INSERT INTO accounts (
     balance, currency, status, is_active, is_blocked, created_at, updated_at
 ) VALUES
 (
-    uuid_generate_v4(),
+    'ba110000-0000-4000-8000-000000000011'::uuid,
     'BDINIDJA',  -- Bank Dinar
     '9876543210',
     'David Lee',
@@ -203,7 +203,7 @@ INSERT INTO accounts (
 ) VALUES
 -- Blocked account for testing
 (
-    uuid_generate_v4(),
+    'ba110000-0000-4000-8000-000000000012'::uuid,
     'BRINIDJA',
     '9999888877',
     'Blocked Account Test',
@@ -218,7 +218,7 @@ INSERT INTO accounts (
 ),
 -- Low balance account for testing insufficient funds
 (
-    uuid_generate_v4(),
+    'ba110000-0000-4000-8000-000000000013'::uuid,
     'BMRIIDJA',
     '1111000099',
     'Low Balance Test',
@@ -233,7 +233,7 @@ INSERT INTO accounts (
 ),
 -- Closed account for testing
 (
-    uuid_generate_v4(),
+    'ba110000-0000-4000-8000-000000000014'::uuid,
     'CENAIDJA',
     '0000111122',
     'Closed Account Test',
@@ -260,9 +260,9 @@ INSERT INTO transactions (
 ) VALUES 
 -- Completed transaction
 (
-    'RAIL-' || uuid_generate_v4()::text,
-    'REF-' || uuid_generate_v4()::text,
-    'IDEM-' || uuid_generate_v4()::text,
+    'RAIL-SEED-0001',
+    'REF-SEED-0005',
+    'IDEM-SEED-0009',
     'CENAIDJA',
     '1122334455',
     'BDINIDJA',
@@ -280,9 +280,9 @@ INSERT INTO transactions (
 ),
 -- Another completed transaction
 (
-    'RAIL-' || uuid_generate_v4()::text,
-    'REF-' || uuid_generate_v4()::text,
-    'IDEM-' || uuid_generate_v4()::text,
+    'RAIL-SEED-0002',
+    'REF-SEED-0006',
+    'IDEM-SEED-0010',
     'BMRIIDJA',
     '5555666677',
     'SNIAIDJA',
@@ -300,9 +300,9 @@ INSERT INTO transactions (
 ),
 -- Pending transaction
 (
-    'RAIL-' || uuid_generate_v4()::text,
-    'REF-' || uuid_generate_v4()::text,
-    'IDEM-' || uuid_generate_v4()::text,
+    'RAIL-SEED-0003',
+    'REF-SEED-0007',
+    'IDEM-SEED-0011',
     'SNIAIDJA',
     '7777888899',
     'CENAIDJA',
@@ -320,9 +320,9 @@ INSERT INTO transactions (
 ),
 -- Failed transaction (insufficient funds)
 (
-    'RAIL-' || uuid_generate_v4()::text,
-    'REF-' || uuid_generate_v4()::text,
-    'IDEM-' || uuid_generate_v4()::text,
+    'RAIL-SEED-0004',
+    'REF-SEED-0008',
+    'IDEM-SEED-0012',
     'BMRIIDJA',
     '1111000099',  -- Low balance account
     'BRINIDJA',
@@ -332,11 +332,32 @@ INSERT INTO transactions (
     25000.00,
     'Transfer gagal - saldo tidak cukup',
     'FAILED',
-    '51',
+    '42',
     'Insufficient funds',
     NOW() - INTERVAL '1 hour',
     NOW() - INTERVAL '1 hour',
     NOW() - INTERVAL '59 minutes'
+),
+-- Gateway-originated rail fault (WP1): source fixture bank CENAIDJA, rail
+-- system error; the gateway seed references this id as its compensated path.
+(
+    'RAIL-SEED-0005',
+    'REF-SEED-0009',
+    'IDEM-SEED-0013',
+    'CENAIDJA',
+    '1122334455',
+    'SNIAIDJA',
+    '7777888899',
+    12000000.00,
+    'IDR',
+    2500.00,
+    'Transfer gagal - rail system error (seeded fault)',
+    'FAILED',
+    '50',
+    'System error',
+    NOW() - INTERVAL '30 minutes',
+    NOW() - INTERVAL '30 minutes',
+    NOW() - INTERVAL '29 minutes'
 );
 
 -- ============================================================

@@ -28,6 +28,6 @@ CREATE TABLE account_holds (
 );
 
 CREATE INDEX idx_holds_active ON account_holds(account_id)
-  WHERE NOT released AND expires_at > NOW();
+  WHERE NOT released;
 
 CREATE INDEX idx_holds_reference ON account_holds(reference_id);
