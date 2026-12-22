@@ -2,6 +2,7 @@
 package config
 
 import (
+	"fmt"
 	"time"
 
 	"github.com/spf13/viper"
@@ -32,7 +33,7 @@ func Load() (*Config, error) {
 
 	// Default values
 	viper.SetDefault("SERVER_PORT", "8080")
-	viper.SetDefault("DATABASE_URL", "postgres://postgres:postgres@localhost:5432/notification_service?sslmode=disable")
+	viper.SetDefault("DATABASE_URL", "")
 	viper.SetDefault("ENVIRONMENT", "development")
 	viper.SetDefault("LOG_LEVEL", "info")
 	viper.SetDefault("MAX_DB_CONNECTIONS", 20)
@@ -54,6 +55,10 @@ func Load() (*Config, error) {
 	var config Config
 	if err := viper.Unmarshal(&config); err != nil {
 		return nil, err
+	}
+
+	if config.DatabaseURL == "" {
+		return nil, fmt.Errorf("DATABASE_URL must be set explicitly; see .env.example for the demo workflow")
 	}
 
 	return &config, nil

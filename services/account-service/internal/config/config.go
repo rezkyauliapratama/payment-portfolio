@@ -45,7 +45,7 @@ func Load() (*Config, error) {
 		},
 
 		DB: DatabaseConfig{
-			URL: getEnv("DATABASE_URL", "postgres://postgres:postgres@localhost:5432/account?sslmode=disable"),
+			URL: getEnv("DATABASE_URL", ""),
 		},
 
 		HoldDefaultTTLSeconds: getEnvAsInt("HOLD_DEFAULT_TTL_SECONDS", 300),
@@ -62,6 +62,9 @@ func Load() (*Config, error) {
 func (c *Config) Validate() error {
 	if c.Server.Port <= 0 || c.Server.Port > 65535 {
 		return fmt.Errorf("invalid server port: %d", c.Server.Port)
+	}
+	if c.DB.URL == "" {
+		return fmt.Errorf("DATABASE_URL must be set explicitly; see .env.example for the demo workflow")
 	}
 	if c.HoldDefaultTTLSeconds <= 0 {
 		return fmt.Errorf("HOLD_DEFAULT_TTL_SECONDS must be > 0")

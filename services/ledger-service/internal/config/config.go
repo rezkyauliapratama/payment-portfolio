@@ -17,7 +17,6 @@ type Config struct {
 	DB     DatabaseConfig
 
 	AccountServiceURL string
-	ReconcileCron     string
 }
 
 type ServerConfig struct {
@@ -43,15 +42,17 @@ func Load() (*Config, error) {
 		},
 
 		DB: DatabaseConfig{
-			URL: getEnv("DATABASE_URL", "postgres://postgres:postgres@localhost:5432/ledger?sslmode=disable"),
+			URL: getEnv("DATABASE_URL", ""),
 		},
 
 		AccountServiceURL: getEnv("ACCOUNT_SERVICE_URL", "http://localhost:8090"),
-		ReconcileCron:     getEnv("RECONCILE_CRON", "*/15 * * * *"),
 	}
 
 	if cfg.Server.Port <= 0 || cfg.Server.Port > 65535 {
 		return nil, fmt.Errorf("invalid server port: %d", cfg.Server.Port)
+	}
+	if cfg.DB.URL == "" {
+		return nil, fmt.Errorf("DATABASE_URL must be set explicitly; see .env.example for the demo workflow")
 	}
 	return cfg, nil
 }

@@ -6,7 +6,7 @@
 
 Two eras, built incrementally:
 
-- **Era 1 — Reliable Core (no AI):** Accounts, double-entry ledger, payment orchestration, external rail integration (BI-FAST mock), notifications, full observability. Proves every SRE fundamental.
+- **Era 1 — Reliable Core (no AI):** Accounts, double-entry ledger, payment orchestration, external rail integration (BI-FAST mock), notifications. In-repo proofs: idempotency, compensation, append-only ledger via database grants, structured logs. Reliability and observability harnesses live in the ai-reliability-lab overlay (ADR-008).
 - **Era 2 — Intelligence Layer:** Fraud detection in three increments: deterministic rules → ML anomaly scoring → LLM-generated explanations (AWS Bedrock). **LLM explains; it never decides.**
 
 Each milestone is independently demo-able — if later milestones slip, earlier ones still stand as portfolio evidence. Weekly capacity capped at ≤12h (hard rule P0).
@@ -31,7 +31,7 @@ Client → Payment Gateway
   2. Fraud assess  ──→ Fraud Detection  [M3+; APPROVE/REVIEW/DENY]
   3. Place hold    ──→ Account Service
   4. Calculate fee ──→ Fee Service
-  5. Rail transfer ──→ Mock Rail     [circuit breaker + retry, M2]
+  5. Rail transfer ──→ Mock Rail     [timeout only; retry/breaker moved to lab overlay, ADR-008]
   6. Debit + release hold ──→ Account Service   (on rail success)
   7. Post journal  ──→ Ledger Service   (double-entry: debit source, credit dest/settlement)
   8. Notify (async)──→ Notification
@@ -72,7 +72,7 @@ At M1 the flow is steps 1, 3–8 (no fraud). Fraud is inserted at step 2 in M3 w
 |---|---|---|
 | M0 Foundation | 15 Aug 2026 | ✅ Done — repo/docs, GAP-01 + GAP-02 fixes, root compose, CI, OpenAPI |
 | M1 Core Money Movement | 30 Sep 2026 | ✅ Built — Account, Ledger, Fee stub, Gateway; transfer end-to-end + compensation |
-| M2 Observability | Sep–Oct 2026 | Correlation ID, Prometheus/Grafana, circuit breaker, SLOs, load test |
+| M2 Observability | moved to ai-reliability-lab overlay (ADR-008) | Correlation ID, Prometheus/Grafana, circuit breaker, SLOs, load test measured externally |
 | M3 Rules Fraud | Oct 2026 | Fraud service rules, REVIEW parking, review-decision endpoint |
 | M4 ML Scoring | Oct 2026 | Isolation Forest, dual signals, divergence → auto-REVIEW |
 | M5 LLM Explainability | Oct–Nov 2026 | Bedrock explanations, cost/latency logging, outage demo |
@@ -84,7 +84,7 @@ Gates: Sep 30 (M0+M1 + Article 1?) · Nov 30 (showcase-ready?). Never cut the de
 
 - **Local/demo:** single `docker compose up` — the primary reviewer experience.
 - **Live deploy (OKR 1.7):** one small VM (2 vCPU/4GB, ≤ ~$20/mo) running compose or k3s; Caddy TLS; Bedrock is the only managed dependency.
-- **Honest performance section:** publish measured TPS/latency from M2 load tests; note "how this scales" (HPA, read replicas, ClickHouse) as design discussion, not built infra.
+- **Honest performance section:** publish measured TPS/latency from ai-reliability-lab overlay load tests (ADR-008); note "how this scales" (HPA, read replicas, ClickHouse) as design discussion, not built infra.
 - Kubernetes manifests: optional stretch after M5.
 
 ## 10. Gap register (from M0 code review)
@@ -93,8 +93,8 @@ Gates: Sep 30 (M0+M1 + Article 1?) · Nov 30 (showcase-ready?). Never cut the de
 |---|---|---|
 | GAP-01: BI-FAST idempotency check not wired | HIGH | ✅ Fixed in M0 (replay + code 45) |
 | GAP-02: No FRAUD_ALERT notification channel | LOW | ✅ Fixed in M0 |
-| GAP-03..GAP-10 | — | See Notion blueprint §2.4 (M2+ scope: correlation ID, metrics, resilience) |
+| GAP-03..GAP-10 | — | M2+ scope (correlation ID, metrics, resilience) moved to ai-reliability-lab overlay per ADR-008; see Notion blueprint §2.4 |
 
 ## 11. Architecture Decision Records
 
-See [docs/adr/](docs/adr/) — ADR-001 through ADR-007 (indexed in README).
+See [docs/adr/](docs/adr/) — ADR-001 through ADR-008 (indexed in README).
