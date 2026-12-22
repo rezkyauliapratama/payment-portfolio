@@ -13,7 +13,7 @@ jobs:
       fail-fast: false
       matrix:
         service:
-          - mock-bifast-service
+          - mock-rail-service
           - notification-service
           - account-service
           - ledger-service

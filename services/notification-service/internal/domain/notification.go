@@ -21,7 +21,7 @@ const (
 	// Notification channels - which financial operation triggered it
 	ChannelDeposit    NotificationChannel = "DEPOSIT"
 	ChannelWithdrawal NotificationChannel = "WITHDRAWAL"
-	ChannelBiFast     NotificationChannel = "BI_FAST"
+	ChannelRail     NotificationChannel = "BI_FAST"
 	ChannelRTOL       NotificationChannel = "RTOL"
 	ChannelIntrabank  NotificationChannel = "INTRABANK"
 	ChannelSystem     NotificationChannel = "SYSTEM"

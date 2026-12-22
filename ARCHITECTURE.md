@@ -15,7 +15,7 @@ Each milestone is independently demo-able — if later milestones slip, earlier 
 
 | Service | Status | Era | Role |
 |---|---|---|---|
-| Mock BI-FAST | ✅ Built (M0, GAP-01 fixed) | E1 | External rail simulator; deliberately does not move internal balances |
+| Mock Rail | ✅ Built (M0, GAP-01 fixed) | E1 | External rail simulator; deliberately does not move internal balances |
 | Notification | ✅ Built (M0, GAP-02 fixed) | E1 | EMAIL/SMS/PUSH dispatch, channel-tagged |
 | Account | ✅ M1 | E1 | Source of truth for balances and short-lived holds (TTL 300s) |
 | Ledger | ✅ M1 | E1 | Append-only double-entry system of record |
@@ -31,7 +31,7 @@ Client → Payment Gateway
   2. Fraud assess  ──→ Fraud Detection  [M3+; APPROVE/REVIEW/DENY]
   3. Place hold    ──→ Account Service
   4. Calculate fee ──→ Fee Service
-  5. Rail transfer ──→ Mock BI-FAST     [circuit breaker + retry, M2]
+  5. Rail transfer ──→ Mock Rail     [circuit breaker + retry, M2]
   6. Debit + release hold ──→ Account Service   (on rail success)
   7. Post journal  ──→ Ledger Service   (double-entry: debit source, credit dest/settlement)
   8. Notify (async)──→ Notification
@@ -42,7 +42,7 @@ At M1 the flow is steps 1, 3–8 (no fraud). Fraud is inserted at step 2 in M3 w
 
 ## 4. Dependency matrix
 
-- Synchronous (REST): Gateway → Account, Ledger, Fee, Fraud (M3+), Mock BI-FAST.
+- Synchronous (REST): Gateway → Account, Ledger, Fee, Fraud (M3+), Mock Rail.
 - Asynchronous: Gateway → Notification (fire-and-forget); Fraud → Notification (FRAUD_ALERT, M3+).
 
 ## 5. Conventions
@@ -56,7 +56,7 @@ At M1 the flow is steps 1, 3–8 (no fraud). Fraud is inserted at step 2 in M3 w
 
 - **Account:** `accounts(account_id, customer_id, account_number UNIQUE, account_type, currency, available_balance, hold_balance, status, version, timestamps)`; `account_holds(hold_id, account_id, amount, reference_id UNIQUE, expires_at, released, created_at)` + partial index on active holds.
 - **Ledger:** `journal_entries(journal_id, transaction_id UNIQUE, transaction_type, description, posted_at, metadata JSONB)`; `ledger_entries(entry_id, journal_id FK, account_id, entry_type DEBIT|CREDIT, amount > 0, currency, balance_after, created_at)`. Trigger: per-journal Σdebit = Σcredit else reject. Append-only — no UPDATE/DELETE grants.
-- **Gateway:** `transfers(transfer_id, idempotency_key UNIQUE, source_account_id, destination_*, amount, fee, status PENDING|PROCESSING|REVIEW|COMPLETED|FAILED|COMPENSATED, fraud_assessment_id, bifast_transaction_id, error_code, error_message, timestamps)`.
+- **Gateway:** `transfers(transfer_id, idempotency_key UNIQUE, source_account_id, destination_*, amount, fee, status PENDING|PROCESSING|REVIEW|COMPLETED|FAILED|COMPENSATED, fraud_assessment_id, rail_transaction_id, error_code, error_message, timestamps)`.
 - **Fraud:** `fraud_rules(rule_id, signal, points, enabled)`; `fraud_assessments(assessment_id, transaction_id, account_id, rule_score, ml_score, decision, signals JSONB, explanation, latency_ms, assessed_at)`; `fraud_feedback(assessment_id, reviewer_decision, notes, decided_at)`.
 
 ## 7. AI / Fraud strategy (Era 2)

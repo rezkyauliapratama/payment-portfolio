@@ -1,33 +1,33 @@
 # Payment Portfolio — root compose (M0)
-# One-command boot: Postgres per service + existing services (Mock BI-FAST, Notification).
+# One-command boot: Postgres per service + existing services (Mock Rail, Notification).
 # M1 services (Account, Ledger, Fee, Payment Gateway) land in the next milestone.
 #
 #   docker compose up -d --build
-#   curl -s localhost:8080/health    # Mock BI-FAST
+#   curl -s localhost:8080/health    # Mock Rail
 #   curl -s localhost:8081/health    # Notification
 
 name: payment-portfolio
 
 services:
   # ============================================================
-  # PostgreSQL — Mock BI-FAST (service-owned DB)
+  # PostgreSQL — Mock Rail (service-owned DB)
   # ============================================================
-  postgres-bifast:
+  postgres-rail:
     image: postgres:16-alpine
-    container_name: payment-postgres-bifast
+    container_name: payment-postgres-rail
     restart: unless-stopped
     environment:
-      POSTGRES_DB: mockbifast
+      POSTGRES_DB: mockrail
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
       POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
     ports:
       - "5432:5432"
     volumes:
-      - pg_bifast_data:/var/lib/postgresql/data
-      - ./services/mock-bifast-service/migrations:/docker-entrypoint-initdb.d
+      - pg_rail_data:/var/lib/postgresql/data
+      - ./services/mock-rail-service/migrations:/docker-entrypoint-initdb.d
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d mockbifast"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d mockrail"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -60,13 +60,13 @@ services:
       - payment-net
 
   # ============================================================
-  # Mock BI-FAST Service (external rail simulator)
+  # Mock Rail Service (external rail simulator)
   # ============================================================
-  mock-bifast:
+  mock-rail:
     build:
-      context: ./services/mock-bifast-service
+      context: ./services/mock-rail-service
       dockerfile: Dockerfile
-    container_name: payment-mock-bifast
+    container_name: payment-mock-rail
     restart: unless-stopped
     environment:
       ENVIRONMENT: production
@@ -75,9 +75,9 @@ services:
       SERVER_PORT: 8080
       SERVER_READ_TIMEOUT: 30s
       SERVER_WRITE_TIMEOUT: 30s
-      DB_HOST: postgres-bifast
+      DB_HOST: postgres-rail
       DB_PORT: 5432
-      DB_NAME: mockbifast
+      DB_NAME: mockrail
       DB_USER: postgres
       DB_PASSWORD: postgres
       DB_SSL_MODE: disable
@@ -93,7 +93,7 @@ services:
     ports:
       - "8080:8080"
     depends_on:
-      postgres-bifast:
+      postgres-rail:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8080/health"]
@@ -332,7 +332,7 @@ services:
       ACCOUNT_SERVICE_URL: http://account-service:8090
       LEDGER_SERVICE_URL: http://ledger-service:8091
       FEE_SERVICE_URL: http://fee-service:8092
-      BIFAST_SERVICE_URL: http://mock-bifast:8080
+      RAIL_SERVICE_URL: http://mock-rail:8080
       NOTIFICATION_SERVICE_URL: http://notification:8080
       RAIL_TIMEOUT_MS: 15s
       RAIL_POLL_EVERY_MS: 500ms
@@ -357,7 +357,7 @@ services:
       - payment-net
 
 volumes:
-  pg_bifast_data:
+  pg_rail_data:
   pg_notification_data:
   pg_account_data:
   pg_ledger_data:

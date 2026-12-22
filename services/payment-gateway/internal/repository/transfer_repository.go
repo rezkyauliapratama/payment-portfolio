@@ -25,7 +25,7 @@ type TransferRepository interface {
 	GetByID(ctx context.Context, id string) (*models.Transfer, error)
 	UpdateStatus(ctx context.Context, id, status, errCode, errMsg string) error
 	// UpdateAfterRail persists rail reference + processing state.
-	UpdateAfterRail(ctx context.Context, id, status, bifastTxnID, holdID string) error
+	UpdateAfterRail(ctx context.Context, id, status, railTxnID, holdID string) error
 	// UpdateCompleted persists final COMPLETED state.
 	UpdateCompleted(ctx context.Context, id, status, fee string) error
 }
@@ -41,7 +41,7 @@ func NewTransferRepository(db *pgxpool.Pool, log *logger.Logger) TransferReposit
 
 const cols = `transfer_id, idempotency_key, source_account_id, destination_account_number,
 	destination_bank_code, amount, fee, currency, description, status,
-	fraud_assessment_id, bifast_transaction_id, hold_id, error_code, error_message,
+	fraud_assessment_id, rail_transaction_id, hold_id, error_code, error_message,
 	created_at, updated_at, completed_at`
 
 func scanTransfer(row pgx.Row) (*models.Transfer, error) {
@@ -49,7 +49,7 @@ func scanTransfer(row pgx.Row) (*models.Transfer, error) {
 	var completedAt *time.Time
 	err := row.Scan(&t.TransferID, &t.IdempotencyKey, &t.SourceAccountID,
 		&t.DestinationAccount, &t.DestinationBankCode, &t.Amount, &t.Fee, &t.Currency,
-		&t.Description, &t.Status, &t.FraudAssessmentID, &t.BiFastTransactionID,
+		&t.Description, &t.Status, &t.FraudAssessmentID, &t.RailTransactionID,
 		&t.HoldID, &t.ErrorCode, &t.ErrorMessage, &t.CreatedAt, &t.UpdatedAt, &completedAt)
 	if err != nil {
 		return nil, err
@@ -107,10 +107,10 @@ func (r *transferRepository) UpdateStatus(ctx context.Context, id, status, errCo
 	return err
 }
 
-func (r *transferRepository) UpdateAfterRail(ctx context.Context, id, status, bifastTxnID, holdID string) error {
+func (r *transferRepository) UpdateAfterRail(ctx context.Context, id, status, railTxnID, holdID string) error {
 	_, err := r.db.Exec(ctx, `
-		UPDATE transfers SET status=$2, bifast_transaction_id=$3, hold_id=$4, updated_at=NOW()
-		WHERE transfer_id=$1`, id, status, bifastTxnID, holdID)
+		UPDATE transfers SET status=$2, rail_transaction_id=$3, hold_id=$4, updated_at=NOW()
+		WHERE transfer_id=$1`, id, status, railTxnID, holdID)
 	return err
 }
 

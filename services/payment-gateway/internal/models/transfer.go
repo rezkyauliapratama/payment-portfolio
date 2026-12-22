@@ -16,7 +16,7 @@ type Transfer struct {
 	Description         string
 	Status              string
 	FraudAssessmentID   string
-	BiFastTransactionID string
+	RailTransactionID string
 	HoldID              string
 	ErrorCode           string
 	ErrorMessage        string

@@ -38,7 +38,7 @@ CLIENT / DEMO UI
 PAYMENT GATEWAY ──► FRAUD DETECTION (M3+)  [Era 2]
    │  ├─► ACCOUNT SERVICE (hold / debit / credit)
    │  ├─► FEE SERVICE (stub at M1)
-   │  ├─► MOCK BI-FAST (external rail simulator)
+   │  ├─► MOCK RAIL (external rail simulator)
    │  └─► LEDGER SERVICE (double-entry, append-only)
    └─► NOTIFICATION (async, fire-and-forget)
 ```
@@ -53,7 +53,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the full blueprint, [docs/adr](docs/a
 │   ├── adr/                     # Architecture Decision Records (ADR-001..007)
 │   └── c4-context.md            # C4 context diagram (ASCII)
 ├── services/
-│   ├── mock-bifast-service/     # Existing: BI-FAST rail simulator (GAP-01 fixed in M0)
+│   ├── mock-rail-service/     # Existing: BI-FAST rail simulator (GAP-01 fixed in M0)
 │   └── notification-service/    # Existing: EMAIL/SMS/PUSH dispatcher (GAP-02 fixed in M0)
 ├── libs/                        # Shared: logger, middleware, uuid (UUID v7)
 └── docker-compose.yml           # One-command boot: Postgres per service + services
@@ -78,7 +78,7 @@ Decision gates: **30 Sep** (M0+M1 done + Article 1 published?) and **30 Nov** (s
 ```bash
 docker compose up -d --build
 # verify health
-curl -s localhost:8080/health    # Mock BI-FAST
+curl -s localhost:8080/health    # Mock Rail
 curl -s localhost:8081/health    # Notification
 curl -s localhost:8090/health    # Account
 curl -s localhost:8091/health    # Ledger

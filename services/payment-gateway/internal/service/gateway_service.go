@@ -6,7 +6,7 @@
 //	2. create transfer PENDING
 //	3. Account.Hold  (on error -> FAILED)
 //	4. Fee.Calculate
-//	5. BiFast.Transfer (initiate, async rail)
+//	5. Rail.Transfer (initiate, async rail)
 //	6. poll rail status (PENDING/PROCESSING -> COMPLETED/FAILED)
 //	7. on COMPLETED: Account.Debit(+release hold) -> Ledger.PostJournal -> notify (async) -> COMPLETED
 //	8. on FAILED: Account.ReleaseHold -> FAILED
@@ -40,7 +40,7 @@ type gatewayService struct {
 	account    *client.AccountClient
 	ledger     *client.LedgerClient
 	fee        *client.FeeClient
-	bifast     *client.BiFastClient
+	rail     *client.RailClient
 	notify     *client.NotificationClient
 }
 
@@ -51,12 +51,12 @@ func NewGatewayService(
 	account *client.AccountClient,
 	ledger *client.LedgerClient,
 	fee *client.FeeClient,
-	bifast *client.BiFastClient,
+	rail *client.RailClient,
 	notify *client.NotificationClient,
 ) GatewayService {
 	return &gatewayService{
 		repo: repo, cfg: cfg, logger: log,
-		account: account, ledger: ledger, fee: fee, bifast: bifast, notify: notify,
+		account: account, ledger: ledger, fee: fee, rail: rail, notify: notify,
 	}
 }
 
@@ -131,7 +131,7 @@ func (s *gatewayService) CreateTransfer(ctx context.Context, idempotencyKey stri
 	if sourceAccount == "" {
 		sourceAccount = req.SourceAccountID
 	}
-	rail, err := s.bifast.Transfer(ctx, &client.RailTransferRequest{
+	rail, err := s.rail.Transfer(ctx, &client.RailTransferRequest{
 		ReferenceID:         transferID,
 		IdempotencyKey:      transferID, // deterministic per transfer (BR-6)
 		SourceBankCode:      sourceBank,
@@ -215,11 +215,11 @@ func (s *gatewayService) CreateTransfer(ctx context.Context, idempotencyKey stri
 	return s.build(transferID), nil
 }
 
-// pollRail polls Mock BI-FAST until COMPLETED/FAILED or timeout.
+// pollRail polls Mock Rail until COMPLETED/FAILED or timeout.
 func (s *gatewayService) pollRail(ctx context.Context, railTxnID, transferID string) (string, error) {
 	deadline := time.Now().Add(s.cfg.RailTimeout)
 	for time.Now().Before(deadline) {
-		status, err := s.bifast.Status(ctx, railTxnID)
+		status, err := s.rail.Status(ctx, railTxnID)
 		if err == nil {
 			if status.Status == "COMPLETED" || status.Status == "FAILED" {
 				return status.Status, nil
@@ -266,7 +266,7 @@ func toResponse(t *models.Transfer) *dto.TransferResponse {
 		Currency:            t.Currency,
 		Description:         t.Description,
 		FraudAssessmentID:   t.FraudAssessmentID,
-		BiFastTransactionID: t.BiFastTransactionID,
+		RailTransactionID: t.RailTransactionID,
 		ErrorCode:           t.ErrorCode,
 		ErrorMessage:        t.ErrorMessage,
 		CreatedAt:           t.CreatedAt.Format(time.RFC3339),

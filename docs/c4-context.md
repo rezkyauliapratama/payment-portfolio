@@ -39,7 +39,7 @@
 | Actor / Dependency | Type | Interaction |
 |---|---|---|
 | Recruiter / demo viewer | Human | Reviews README, runs `docker compose up`, watches demo video (OKR 1.7) |
-| Mock BI-FAST | Internal service | Simulates the external BI-FAST rail; intentional source of latency/failure for M2 resilience demos |
+| Mock Rail | Internal service | Simulates the external BI-FAST rail; intentional source of latency/failure for M2 resilience demos |
 | AWS Bedrock | External (M5) | LLM explanation generation; pay-per-call, logged; failure does not affect decision path |
 
 ## Boundary notes
