@@ -153,6 +153,24 @@ Compensation paths: rail failure → hold released + FAILED; debit/journal failu
 | [ADR-007](docs/adr/ADR-007-all-writes-idempotent.md) | Every mutating write is idempotent on an explicit key, uniformly |
 | [ADR-008](docs/adr/ADR-008-era1-scope-reliability-lab.md) | Era 1 scope kept minimal; reliability and observability proven by the ai-reliability-lab overlay |
 
+## Testing
+
+Unit tests use injected fakes (gateway compensation and idempotency, account
+hold replay and sweeper) and need no database. Repository-level tests that
+require Postgres (ledger balance trigger, append-only role) are gated behind
+`LEDGER_TEST_DATABASE_URL` and skip otherwise, so `go test ./...` stays green
+in CI while the DB contract is proven locally:
+
+```bash
+go test ./...                                  # unit only
+LEDGER_TEST_DATABASE_URL=postgres://... go test ./...   # plus DB-gated tests
+```
+
+For a full matrix run without a local Go toolchain, build the bundled runner
+image (`docker build -f Dockerfile.testrunner .`) and execute `go test ./...`
+per service inside it, pointing `LEDGER_TEST_DATABASE_URL` at any Postgres
+with the ledger migrations applied.
+
 ## Deterministic demo data (WP1)
 
 Every database is seeded by its init migrations, so a fresh boot and a reset

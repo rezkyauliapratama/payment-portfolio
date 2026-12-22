@@ -36,6 +36,9 @@ BEGIN
   RETURN NEW;
 END; $$ LANGUAGE plpgsql;
 
-CREATE TRIGGER trg_assert_journal_balanced
+-- Balance assertion runs at COMMIT: an immediate row trigger would reject
+-- the first (still unbalanced) leg of every journal before the second lands.
+CREATE CONSTRAINT TRIGGER trg_assert_journal_balanced
   AFTER INSERT ON ledger_entries
+  DEFERRABLE INITIALLY DEFERRED
   FOR EACH ROW EXECUTE FUNCTION assert_journal_balanced();
