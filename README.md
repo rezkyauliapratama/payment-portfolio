@@ -153,6 +153,34 @@ Compensation paths: rail failure → hold released + FAILED; debit/journal failu
 | [ADR-007](docs/adr/ADR-007-all-writes-idempotent.md) | Every mutating write is idempotent on an explicit key, uniformly |
 | [ADR-008](docs/adr/ADR-008-era1-scope-reliability-lab.md) | Era 1 scope kept minimal; reliability and observability proven by the ai-reliability-lab overlay |
 
+## Deterministic demo data (WP1)
+
+Every database is seeded by its init migrations, so a fresh boot and a reset
+always reproduce the same world:
+
+- **Account Service:** `1122334455` (available 25.000.000) and `9988776655`
+  (available 150.000.000), both under fixture bank `CENAIDJA` so the gateway's
+  rail calls validate against the Mock Rail participant seed.
+- **Payment Gateway:** two closed transfers as history — `COMPLETED`
+  (5.000.000 to BDINIDJA, rail id `RAIL-SEED-0001`) and `COMPENSATED`
+  (12.000.000 to SNIAIDJA after rail fault `RAIL-SEED-0005`, code `RAIL-50`).
+- **Mock Rail:** 14 participant accounts across six bank codes and five
+  transactions (`RAIL-SEED-0001`..`0005`), including one seeded rail system
+  error for the compensation story.
+
+Identifiers, account numbers, and amounts are fixed constants; only wall-clock
+timestamps (`NOW()`) move between resets.
+
+Reset the fixture at any time:
+
+```bash
+scripts/demo-reset.sh
+```
+
+The script requires `.env` (see `.env.example`), drops all data volumes,
+rebuilds and reboots the stack, then waits until all twelve containers report
+healthy before printing the seeded cast.
+
 ## License
 
 MIT — see [LICENSE](LICENSE). This repository is a demo-only fixture and is not
